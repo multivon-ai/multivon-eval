@@ -4,6 +4,22 @@ All notable changes to `multivon-eval`. The format follows [Keep a Changelog](ht
 
 ## [Unreleased]
 
+### Generated non-Latin cases were all dropped as duplicates
+
+- The duplicate gate for generated cases (`bootstrap --n-seed-cases`,
+  `generate`, `simulate`, template grids, contrast twins) tokenized inputs with
+  an ASCII-only pattern. Cyrillic, Arabic, Japanese and other non-Latin inputs
+  became empty token sets, two empty sets scored Jaccard 1.0, and every
+  non-Latin case after the first was dropped as a duplicate. Accented Latin
+  words were also split ("café" became "caf"). Tokens are now runs of letters,
+  digits and combining marks in any script, and an input with no word tokens is
+  compared by identity only. ASCII inputs tokenize exactly as before. Scripts
+  written without spaces still produce one token per unbroken run, so their
+  near-duplicates are caught only when identical. Found by the 2026-12-13
+  external audit of `case_gates.py`.
+- `gate_hardness` docstring corrected: a case with an unmeasured shot is not
+  kept (the code already did this; the docstring said it was retained).
+
 ## [0.20.0] — 2026-09-21
 
 ### Open-weights judges were unusable; they are not any more

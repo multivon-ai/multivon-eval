@@ -110,6 +110,46 @@ def test_tokenization_is_casefolded_and_punctuation_free():
     )
 
 
+# Non-Latin inputs used to tokenize to the empty set, and two empty sets have
+# Jaccard 1.0, so every non-Latin case after the first was dropped as a
+# duplicate (2026-12-13 external audit of case_gates.py, finding 2).
+
+
+@pytest.mark.parametrize("first, second", [
+    ("東京の天気はどうですか？", "銀行口座を解約したいのですが。"),
+    ("Как открыть счёт?", "Где мой заказ?"),
+    ("كيف أفتح حسابا؟", "أين طلبي؟"),
+])
+def test_duplicate_distinct_non_latin_inputs_pass(first, second):
+    accepted = [EvalCase(input=first, expected_output="a")]
+    assert gate_duplicate(EvalCase(input=second, expected_output="b"), accepted).passed
+
+
+def test_duplicate_identical_non_latin_inputs_still_caught():
+    accepted = [EvalCase(input="Где  мой заказ?", expected_output="a")]
+    assert not gate_duplicate(EvalCase(input="Где мой заказ?"), accepted).passed
+
+
+def test_duplicate_near_identical_cyrillic_caught_by_jaccard():
+    # 7 shared words / 8 in the union = 0.875 >= 0.85.
+    accepted = [EvalCase(input="как мне вернуть деньги за этот заказ сегодня")]
+    near = EvalCase(input="как мне вернуть деньги за этот заказ")
+    res = gate_duplicate(near, accepted)
+    assert not res.passed
+    assert "Jaccard" in res.reason
+
+
+def test_tokenization_keeps_accented_letters():
+    # Was {"caf", "cr", "me"}: accented letters split words apart.
+    assert _input_tokens("Café crème") == frozenset({"café", "crème"})
+
+
+def test_duplicate_distinct_punctuation_only_inputs_pass():
+    # No word tokens on either side: only the identity check can apply.
+    accepted = [EvalCase(input="???", expected_output="a")]
+    assert gate_duplicate(EvalCase(input="!!!", expected_output="b"), accepted).passed
+
+
 # ─── gate_hardness (delegation) ───────────────────────────────────────────
 
 

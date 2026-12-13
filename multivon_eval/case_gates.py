@@ -24,7 +24,7 @@ is modeled on pdfhell's gate pattern conceptually.
 """
 from __future__ import annotations
 
-import re
+import unicodedata
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 
@@ -138,13 +138,20 @@ def gate_well_formed(case: EvalCase) -> GateResult:
 
 
 def _input_tokens(normalized: str) -> frozenset[str]:
-    """Alphanumeric tokens of a loose-normalized input, casefolded.
+    """Word tokens of a loose-normalized input, casefolded, in any script.
 
-    Casefolding + punctuation-stripping make the Jaccard overlap robust
-    to trivial rephrasings ("What's the refund window?" vs "what is the
-    refund window") without an LLM call.
+    A token is a run of letters, digits and combining marks; everything
+    else (punctuation, underscore, whitespace) separates tokens. Casefolding
+    and punctuation-stripping make "What's THE Refund-Window?" and "what s
+    the refund window" identical. Scripts written without spaces (Chinese,
+    Japanese, Thai) yield one token per unbroken run, so near-duplicates
+    there are only caught when the runs match exactly.
     """
-    return frozenset(re.findall(r"[a-z0-9]+", normalized.casefold()))
+    chars = (
+        ch if ch.isalnum() or unicodedata.category(ch).startswith("M") else " "
+        for ch in normalized.casefold()
+    )
+    return frozenset("".join(chars).split())
 
 
 def token_jaccard(a: frozenset[str], b: frozenset[str]) -> float:
@@ -174,6 +181,9 @@ def gate_duplicate(case: EvalCase, accepted: Iterable[EvalCase]) -> GateResult:
                 "duplicate", False,
                 "input identical to an accepted case after loose normalization",
             )
+        if not toks:
+            # No word tokens: Jaccard would score any two such inputs 1.0.
+            continue
         sim = token_jaccard(toks, _input_tokens(prior_norm))
         if sim >= JACCARD_DUPLICATE_THRESHOLD:
             return GateResult(
@@ -198,7 +208,8 @@ def gate_hardness(
     """Thin wrapper over ``multivon_eval.auto.validate_adversarial_cases``.
 
     Returns ``(kept_cases, list[HardnessReport])`` — the N-shot
-    failure-rate aggregation + band filter, with missing measurements retained. Callers should
+    failure-rate aggregation + band filter. A case with any unmeasured
+    shot is not kept; its report is still returned. Callers should
     only invoke this when the user opted in (it costs baseline + judge
     calls per case per shot).
     """
