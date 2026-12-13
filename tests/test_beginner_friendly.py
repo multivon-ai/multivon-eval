@@ -241,6 +241,16 @@ def test_print_trace_accepts_explicit_steps():
 # Agent template scaffolds AND runs without API key
 # ─────────────────────────────────────────────────────────────────────────────
 
+def _offline_env() -> dict[str, str]:
+    """Environment with no reachable judge. The template also probes a local
+    Ollama (via OPENAI_BASE_URL, default :11434), so stripping the keys alone
+    is not enough on a machine running Ollama. Port 9 refuses connections."""
+    env = {k: v for k, v in os.environ.items()
+           if k not in ("ANTHROPIC_API_KEY", "OPENAI_API_KEY", "OPENAI_BASE_URL")}
+    env["OPENAI_BASE_URL"] = "http://127.0.0.1:9/v1"
+    return env
+
+
 def test_agent_template_runs_offline(tmp_path):
     """End-to-end: `multivon-eval init -t agent -d X` then `python eval.py`
     succeeds with NO API key set. This is the biggest beginner footgun
@@ -256,8 +266,7 @@ def test_agent_template_runs_offline(tmp_path):
     assert (target / "eval.py").exists()
 
     # Run with NO API key set
-    env = {k: v for k, v in os.environ.items()
-           if k not in ("ANTHROPIC_API_KEY", "OPENAI_API_KEY")}
+    env = _offline_env()
     env["PYTHONPATH"] = ""  # don't accidentally pick up dev sources
 
     rc = subprocess.run(
@@ -286,8 +295,7 @@ def test_agent_template_eval_passes_offline(tmp_path):
         [sys.executable, "-m", "multivon_eval", "init", "-t", "agent", "-d", str(target)],
         capture_output=True, text=True, timeout=30, check=True,
     )
-    env = {k: v for k, v in os.environ.items()
-           if k not in ("ANTHROPIC_API_KEY", "OPENAI_API_KEY")}
+    env = _offline_env()
     rc = subprocess.run(
         [sys.executable, "eval.py"],
         cwd=str(target), env=env,
