@@ -16,7 +16,7 @@ No hosted account is required.
 [Documentation](https://docs.multivon.ai/) · [Examples](examples/README.md) ·
 [Benchmarks](benchmarks/README.md) · [Changelog](CHANGELOG.md)
 
-**Current release: 0.20.0 — September 21, 2026.** Python 3.10+, Apache 2.0.
+**Current release: 0.20.1 — December 14, 2026.** Python 3.10+, Apache 2.0.
 [Migration notes](docs/guides/migration-0-19.mdx).
 
 [Case manifests and trial evidence](docs/guides/versioned-evidence.mdx)
@@ -251,7 +251,11 @@ multivon-eval doctor --no-ping --json          # check configuration offline
 `doctor` exits 0 when clean, 2 when it finds warnings, and 1 when it finds an error.
 Use `multivon-eval --help` for all commands.
 
-## Current release — 0.20.0
+## Current release — 0.20.1
+
+0.20.1 fixes the duplicate gate for generated cases, which dropped every
+non-Latin case after the first. Everything below shipped in 0.20.0
+(September 21, 2026).
 
 - Grade content-bound media in the vision evaluators: bytes are verified against the case's descriptor before a judge sees them, and a missing resolver or changed bytes fail instead of scoring.
 - Make open-weights reasoning judges usable. Their verdicts were truncated into unparseable working, because the reasoning token floor recognised only OpenAI names and was too low for claim extraction.

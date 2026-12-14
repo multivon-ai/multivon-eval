@@ -4,6 +4,8 @@ All notable changes to `multivon-eval`. The format follows [Keep a Changelog](ht
 
 ## [Unreleased]
 
+## [0.20.1] — 2026-12-14
+
 ### Generated non-Latin cases were all dropped as duplicates
 
 - The duplicate gate for generated cases (`bootstrap --n-seed-cases`,
