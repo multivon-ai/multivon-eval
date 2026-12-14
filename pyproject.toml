@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "multivon-eval"
 version = "0.20.0"
-description = "AI evaluation for teams that ship models to production"
+description = "LLM and agent evaluation with confidence intervals, judge calibration and significance-tested comparisons. Local-first."
 readme = "README.md"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
