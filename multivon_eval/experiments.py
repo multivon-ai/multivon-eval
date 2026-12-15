@@ -448,7 +448,7 @@ def benjamini_hochberg(p_values: list[float], alpha: float = 0.05) -> list[float
     Example:
         raw = [0.001, 0.040, 0.030, 0.200, 0.800]
         adj = benjamini_hochberg(raw)
-        # adj ≈ [0.005, 0.100, 0.075, 0.250, 0.800]
+        # adj ≈ [0.005, 0.067, 0.067, 0.250, 0.800]
     """
     n = len(p_values)
     if n == 0:

@@ -4,6 +4,15 @@ All notable changes to `multivon-eval`. The format follows [Keep a Changelog](ht
 
 ## [Unreleased]
 
+### `benjamini_hochberg` docstring example corrected
+
+- Correction: the docstring said `[0.001, 0.040, 0.030, 0.200, 0.800]`
+  adjusts to `[0.005, 0.100, 0.075, 0.250, 0.800]`. The function returns
+  `[0.005, 0.067, 0.067, 0.250, 0.800]`, which matches
+  `scipy.stats.false_discovery_control`; the old figures skipped the step-up
+  minimum. The code did not change. `docs/guides/statistical-rigor.mdx`
+  already showed the right values.
+
 ### Generated non-Latin cases were all dropped as duplicates
 
 - The duplicate gate for generated cases (`bootstrap --n-seed-cases`,
