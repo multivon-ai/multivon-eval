@@ -229,3 +229,29 @@ def test_cohens_h_matches_closed_form(p1, p2):
 
 def test_cohens_h_full_range_is_pi():
     assert cohens_h(0.0, 1.0) == pytest.approx(math.pi, abs=5e-5)
+
+
+# ---------------------------------------------------------------- size
+
+def _exact_size(n: int, alpha: float) -> float:
+    # P(reject | H0) for n discordant pairs, summed over every split b + c = n
+    # under Binomial(n, 1/2). Exact, no simulation.
+    return sum(
+        math.comb(n, b) / 2 ** n
+        for b in range(n + 1)
+        if mcnemar_test(*_paired(b, n - b)) <= alpha
+    )
+
+
+@pytest.mark.parametrize("alpha", [0.05, 0.01])
+def test_mcnemar_type_one_error_never_exceeds_alpha(alpha):
+    # Holds for the exact path by construction and, over this range, for the
+    # continuity-corrected path too (worst at alpha 0.05: 0.0498).
+    for n in range(1, 151):
+        assert _exact_size(n, alpha) <= alpha, n
+
+
+# Scientist memo 2026-12-13, section 1: conditional size at alpha 0.05.
+@pytest.mark.parametrize("n,size", [(20, 0.041), (100, 0.035), (101, 0.046), (150, 0.041)])
+def test_mcnemar_size_matches_audit(n, size):
+    assert _exact_size(n, 0.05) == pytest.approx(size, abs=5e-4)
