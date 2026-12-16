@@ -307,10 +307,20 @@ def runs_needed(
     Returns:
         Minimum n (same for both groups in an A/B comparison).
 
+    Raises:
+        ValueError: if baseline + delta exceeds 1, a pass rate no run can reach.
+
     Example:
-        runs_needed(delta=0.05)  # → 620
-        runs_needed(delta=0.10)  # → 160
+        >>> runs_needed(delta=0.05)
+        1248
+        >>> runs_needed(delta=0.10)
+        291
     """
+    if baseline + delta > 1.0 + 1e-12:
+        raise ValueError(
+            f"baseline + delta = {baseline + delta:.4g} exceeds 1; "
+            "the target pass rate must be at most 1.0"
+        )
     p1 = baseline
     p2 = min(1.0, baseline + delta)
     z_alpha = _norm_ppf(1 - alpha / 2)
@@ -341,9 +351,12 @@ def min_detectable_effect(
         Minimum detectable delta as a fraction (e.g., 0.08 = 8pp).
 
     Example:
-        min_detectable_effect(50)   # → ~0.19 (need 19pp shift to see it)
-        min_detectable_effect(200)  # → ~0.10
-        min_detectable_effect(500)  # → ~0.06
+        >>> min_detectable_effect(50)   # a 25.7pp shift is needed to see it
+        0.2568
+        >>> min_detectable_effect(200)
+        0.1284
+        >>> min_detectable_effect(500)
+        0.0812
     """
     if n <= 0:
         return 1.0
