@@ -19,14 +19,6 @@ No hosted account is required.
 **Current release: 0.20.0 — September 21, 2026.** Python 3.10+, Apache 2.0.
 [Migration notes](docs/guides/migration-0-19.mdx).
 
-[Case manifests and trial evidence](docs/guides/versioned-evidence.mdx)
-support safer comparisons and regrading. Use Hugging Face for dataset operations,
-[Inspect for execution](docs/guides/inspect-integration.mdx), and Multivon's
-[acceptance policies](docs/guides/acceptance-policies.mdx) for required checks and
-task slices. These features ship in 0.19.0. The
-[implementation program](plans/industrial-evaluation.md) tracks unfinished work;
-[reuse decisions](plans/reuse-decisions.md) keep the integration boundaries explicit.
-
 ## Start in 30 seconds
 
 ```bash
@@ -61,6 +53,16 @@ print(f"{report.passed}/{report.evaluated} passed; {report.errors} errors")
 Open `results.html` to inspect each verdict. The example verifies a small
 lookup fixture; it does not establish the quality of a real AI application.
 Start your own suite by [defining task success](docs/guides/task-success.mdx).
+
+## Evidence, review and integrations (added in 0.19.0)
+
+[Case manifests and trial evidence](docs/guides/versioned-evidence.mdx)
+support safer comparisons and regrading. Use Hugging Face for dataset operations,
+[Inspect for execution](docs/guides/inspect-integration.mdx), and Multivon's
+[acceptance policies](docs/guides/acceptance-policies.mdx) for required checks and
+task slices. These features were added in 0.19.0 and are in the current release. The
+[implementation program](plans/industrial-evaluation.md) tracks unfinished work;
+[reuse decisions](plans/reuse-decisions.md) keep the integration boundaries explicit.
 
 The [Label Studio review bridge](docs/guides/review-labels.mdx)
 exchanges saved text/trace trials and preserves review disagreements and missing
