@@ -4,14 +4,30 @@ All notable changes to `multivon-eval`. The format follows [Keep a Changelog](ht
 
 ## [Unreleased]
 
+### Correction: power helper docstring examples were about half the true values
+
+- The docstring of `runs_needed` said `runs_needed(delta=0.05)` returns 620
+  and `runs_needed(delta=0.10)` returns 160. The function returns 1248 and 291,
+  which is what the two-proportion sample size formula gives at alpha 0.05,
+  power 0.80, baseline 0.70. The docstring of `min_detectable_effect` said
+  0.19, 0.10 and 0.06 for n = 50, 200 and 500; the function returns 0.2568,
+  0.1284 and 0.0812. The code was right and the docstrings were wrong, so
+  anyone who sized an eval from `help(runs_needed)` planned for about half the
+  cases they needed. The examples are now doctests checked in
+  `tests/test_power_examples.py` against values computed with the standard
+  library's `NormalDist`. `docs/guides/statistical-rigor.mdx` already showed
+  the correct 291 and 1248. Found by the 2026-12-13 scientist review.
+- `runs_needed` now raises `ValueError` when `baseline + delta` exceeds 1.
+  It used to clamp the target pass rate to 1.0 while still dividing by
+  `delta` squared, so `runs_needed(delta=0.35, baseline=0.9)` returned 6.
+
 ### `benjamini_hochberg` docstring example corrected
 
 - Correction: the docstring said `[0.001, 0.040, 0.030, 0.200, 0.800]`
   adjusts to `[0.005, 0.100, 0.075, 0.250, 0.800]`. The function returns
-  `[0.005, 0.067, 0.067, 0.250, 0.800]`, which matches
-  `scipy.stats.false_discovery_control`; the old figures skipped the step-up
-  minimum. The code did not change. `docs/guides/statistical-rigor.mdx`
-  already showed the right values.
+  `[0.005, 1/15, 1/15, 0.25, 0.8]` (1/15 is about 0.0667), the same as
+  `scipy.stats.false_discovery_control`. The docstring now shows these
+  values rounded to three places. The code did not change.
 
 ### Generated non-Latin cases were all dropped as duplicates
 
