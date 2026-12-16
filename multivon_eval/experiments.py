@@ -283,7 +283,11 @@ def wilson_interval(pass_count: int, n: int, confidence: float = 0.95) -> tuple[
     denom = 1 + z2 / n
     center = (p_hat + z2 / (2 * n)) / denom
     margin = (z * math.sqrt(p_hat * (1 - p_hat) / n + z2 / (4 * n * n))) / denom
-    return (max(0.0, center - margin), min(1.0, center + margin))
+    # At k = 0 centre and margin are equal in exact arithmetic (and at k = n
+    # they sum to 1); floating point misses by ~1e-16, so pin the exact bound.
+    lower = 0.0 if pass_count <= 0 else max(0.0, center - margin)
+    upper = 1.0 if pass_count >= n else min(1.0, center + margin)
+    return (lower, upper)
 
 
 def runs_needed(
