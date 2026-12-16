@@ -251,7 +251,37 @@ def test_mcnemar_type_one_error_never_exceeds_alpha(alpha):
         assert _exact_size(n, alpha) <= alpha, n
 
 
-# Scientist memo 2026-12-13, section 1: conditional size at alpha 0.05.
+def _size_from_definition(n: int) -> float:
+    # Size at alpha 0.05 from the textbook rejection regions, without calling
+    # mcnemar_test. n <= 100: exact two-sided binomial test, rejecting
+    # min(b, c) = k when 2 * P(X <= k) <= 0.05 for X ~ Binomial(n, 1/2)
+    # (Conover, Practical Nonparametric Statistics, 3rd ed., 1999, sec. 3.5).
+    # n > 100: continuity-corrected chi-square, rejecting when
+    # (|b - c| - 1)^2 / n >= z^2 with z the 0.975 normal quantile
+    # (Edwards 1948, Psychometrika 13:185).
+    if n <= 100:
+        def cdf(k):
+            return sum(math.comb(n, i) for i in range(k + 1)) / 2 ** n
+        k = -1
+        while k + 1 <= n // 2 and min(1.0, 2 * cdf(k + 1)) <= 0.05:
+            k += 1
+        return 0.0 if k < 0 else 2 * cdf(k)
+    z2 = NormalDist().inv_cdf(0.975) ** 2
+    return sum(
+        math.comb(n, b) / 2 ** n
+        for b in range(n + 1)
+        if (abs(2 * b - n) - 1) ** 2 / n >= z2
+    )
+
+
+# Values recomputable by hand from the definition above: at n = 20 the exact
+# test rejects b <= 5 or b >= 15, so size = 2 * 21700 / 2**20 = 0.04139.
 @pytest.mark.parametrize("n,size", [(20, 0.041), (100, 0.035), (101, 0.046), (150, 0.041)])
-def test_mcnemar_size_matches_audit(n, size):
-    assert _exact_size(n, 0.05) == pytest.approx(size, abs=5e-4)
+def test_mcnemar_size_matches_definition(n, size):
+    assert _size_from_definition(n) == pytest.approx(size, abs=5e-4)
+    assert _exact_size(n, 0.05) == pytest.approx(_size_from_definition(n), abs=1e-12)
+
+
+def test_mcnemar_rejection_region_matches_definition_up_to_150():
+    for n in range(1, 151):
+        assert _exact_size(n, 0.05) == pytest.approx(_size_from_definition(n), abs=1e-12), n
