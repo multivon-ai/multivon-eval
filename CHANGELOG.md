@@ -4,6 +4,14 @@ All notable changes to `multivon-eval`. The format follows [Keep a Changelog](ht
 
 ## [Unreleased]
 
+### `verbose=False` no longer prints "report saved" lines
+
+- `suite.run(..., save_json=..., save_html=..., save_junit_xml=...,
+  verbose=False)` still printed one "saved" line per file, so the README
+  quickstart printed two lines its documented output does not show. With
+  `verbose=False` those lines are now silent; the files are still written.
+  Paths set by `multivon-eval run --json/--html` are still announced.
+
 ### Correction: power helper docstring examples were about half the true values
 
 - The docstring of `runs_needed` said `runs_needed(delta=0.05)` returns 620
