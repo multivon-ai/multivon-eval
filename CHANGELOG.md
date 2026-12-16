@@ -4,6 +4,8 @@ All notable changes to `multivon-eval`. The format follows [Keep a Changelog](ht
 
 ## [Unreleased]
 
+## [0.20.1] — 2026-12-16
+
 ### Correction: power helper docstring examples were about half the true values
 
 - The docstring of `runs_needed` said `runs_needed(delta=0.05)` returns 620
@@ -20,6 +22,12 @@ All notable changes to `multivon-eval`. The format follows [Keep a Changelog](ht
 - `runs_needed` now raises `ValueError` when `baseline + delta` exceeds 1.
   It used to clamp the target pass rate to 1.0 while still dividing by
   `delta` squared, so `runs_needed(delta=0.35, baseline=0.9)` returned 6.
+
+### PyPI summary
+
+- The one-line package summary shown on PyPI now says what the library
+  does: confidence intervals, judge calibration and significance-tested
+  comparisons, run locally.
 
 ### Generated non-Latin cases were all dropped as duplicates
 
