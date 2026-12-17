@@ -4,6 +4,19 @@ All notable changes to `multivon-eval`. The format follows [Keep a Changelog](ht
 
 ## [Unreleased]
 
+### Pairwise reports named a winner without significant evidence
+
+- Correction: `PairwiseReport` (returned by `suite.run_pairwise()`) printed
+  the model with more wins as the verdict even when the sign test was not
+  significant. 3 wins to 1 printed "Verdict: A (p=0.617, not significant)".
+  The verdict is now "No significant difference" unless p < 0.05.
+- `PairwiseReport.p_value()` now uses the exact two-sided sign test for up to
+  100 decided pairs (3 to 1 gives 0.625, not 0.617) and the same
+  continuity-corrected approximation as `mcnemar_test` above that.
+- `PairwiseReport.p_value()` returns `None` when no pair was decided (all
+  ties, or no cases) instead of 1.0, matching `ReportDiff.mcnemar_p`. Code
+  that compares the result with a number must handle `None`.
+
 ### `verbose=False` no longer prints "report saved" lines
 
 - `suite.run(..., save_json=..., save_html=..., save_junit_xml=...,
