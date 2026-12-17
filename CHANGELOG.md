@@ -4,6 +4,16 @@ All notable changes to `multivon-eval`. The format follows [Keep a Changelog](ht
 
 ## [Unreleased]
 
+### Wilson interval bounds at 0 and n passes are exact
+
+- For some n, `wilson_interval(0, n)` returned a lower bound slightly above
+  0 (2.8e-17 for n = 5), and `wilson_interval(n, n)` an upper bound of
+  0.9999999999999999, so the interval did not contain the observed rate. The
+  closed form gives exactly 0 and 1; floating point missed by about 1e-16.
+  Those two bounds are now exactly 0.0 and 1.0. Printed rates do not change
+  at any shown precision. `pass_rate_ci()` and the pass^k interval use this
+  function and get the same fix.
+
 ### `verbose=False` no longer prints "report saved" lines
 
 - `suite.run(..., save_json=..., save_html=..., save_junit_xml=...,
