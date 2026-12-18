@@ -4,6 +4,19 @@ All notable changes to `multivon-eval`. The format follows [Keep a Changelog](ht
 
 ## [Unreleased]
 
+### One detectable-change figure for small saturated suites
+
+- A saturated suite of 3 to 82 cases printed the power warning and the
+  saturation warning with two different minimum detectable changes for the
+  same n (the quickstart at n = 3 said "~100%" and then "~50%"). The power
+  warning computes at a baseline pass rate of 0.70 and the saturation
+  warning at the observed rate capped at 0.95. When the power warning
+  prints and every case was evaluated, the saturation warning now refers to
+  it instead of quoting its own figure. If some cases errored, the two
+  warnings count different cases (all cases against evaluated ones), so the
+  saturation warning keeps its own figure. `min_detectable_regression` and
+  the JSON report are unchanged.
+
 ### Wilson interval bounds at 0 and n passes are exact
 
 - For some n, `wilson_interval(0, n)` returned a lower bound slightly above
