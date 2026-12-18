@@ -4,6 +4,17 @@ All notable changes to `multivon-eval`. The format follows [Keep a Changelog](ht
 
 ## [Unreleased]
 
+### `bootstrap_interval` docstring no longer recommends it for small n
+
+- Correction: the docstring said the bootstrap interval is "preferred over
+  Wilson for continuous scores or when N < 30". The percentile bootstrap is
+  too narrow with few cases: when every score is the same it returns a
+  zero-width interval, so five passing 0/1 scores give (1.0, 1.0) where
+  `wilson_interval(5, 5)` gives about (0.57, 1.0). With a true pass rate of
+  0.9 that happens in 59% of runs at n = 5 and 35% at n = 10. The docstring
+  now says to use it for continuous scores with a few dozen cases or more,
+  and `wilson_interval` for pass/fail scores. The function is unchanged.
+
 ### Wilson interval bounds at 0 and n passes are exact
 
 - For some n, `wilson_interval(0, n)` returned a lower bound slightly above
