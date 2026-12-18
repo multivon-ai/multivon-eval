@@ -11,8 +11,11 @@ All notable changes to `multivon-eval`. The format follows [Keep a Changelog](ht
   same n (the quickstart at n = 3 said "~100%" and then "~50%"). The power
   warning computes at a baseline pass rate of 0.70 and the saturation
   warning at the observed rate capped at 0.95. When the power warning
-  prints, the saturation warning now refers to it instead of quoting its own
-  figure. `min_detectable_regression` and the JSON report are unchanged.
+  prints and every case was evaluated, the saturation warning now refers to
+  it instead of quoting its own figure. If some cases errored, the two
+  warnings count different cases (all cases against evaluated ones), so the
+  saturation warning keeps its own figure. `min_detectable_regression` and
+  the JSON report are unchanged.
 
 ### Correction: power helper docstring examples were about half the true values
 

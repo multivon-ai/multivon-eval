@@ -181,7 +181,9 @@ def print_report(report: EvalReport) -> None:
                 f"minimum detectable change at 80% power is [bold]~{mde:.0%}[/]. "
                 f"Add ≥{needed} cases to reliably detect a 10pp shift."
             )
-            power_warned = True
+            # The saturation warning counts evaluated cases, not total; it may
+            # defer to this warning only when both are about the same n.
+            power_warned = report.total == report.evaluated
 
     _print_saturation_monitor(report, power_warned)
     _print_zero_pass_footer(report)
