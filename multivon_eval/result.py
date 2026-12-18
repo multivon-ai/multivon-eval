@@ -253,7 +253,7 @@ class PairwiseResult:
     case_input: str
     output_a: str
     output_b: str
-    winner: str   # "A", "B", or "Tie"
+    winner: str   # "A", "B", "Tie", or "Error" (judge failed or gave no verdict)
     reason: str = ""
 
 
@@ -264,6 +264,11 @@ class PairwiseReport:
     model_a_id: str
     model_b_id: str
     results: "list[PairwiseResult]"
+
+    @property
+    def errors(self) -> int:
+        """Cases with no judge verdict; neither wins nor ties."""
+        return sum(1 for r in self.results if r.winner == "Error")
 
     @property
     def wins_a(self) -> int:
