@@ -93,7 +93,8 @@ to the same standard:
 
 - No unverifiable claims — in code comments, docs, or benchmark copy. If you
   can't point at the data or the test, don't write the sentence.
-- Every reported number carries a confidence interval or an explicit n.
+- Every reported number carries its n and a confidence interval. If you
+  cannot compute the interval, report the number as unknown.
 - Prefer an honest `UNKNOWN` over a confident wrong answer, in evaluator
   output and in documentation alike.
 - If a measurement catches a mistake of ours, we publish the correction, not
