@@ -170,7 +170,6 @@ def print_report(report: EvalReport) -> None:
                 )
 
     # Power warning: flag when dataset is too small to detect meaningful changes
-    power_warned = False
     if report.total > 0:
         from ..experiments import min_detectable_effect, runs_needed
         mde = min_detectable_effect(report.total)
@@ -178,14 +177,12 @@ def print_report(report: EvalReport) -> None:
             needed = runs_needed(0.10)
             console.print(
                 f"  [yellow]⚡ Power warning:[/] {report.total} case(s) — "
-                f"minimum detectable change at 80% power is [bold]~{mde:.0%}[/]. "
+                f"minimum detectable change at 80% power is [bold]~{mde:.0%}[/] "
+                f"(assuming a 70% baseline pass rate). "
                 f"Add ≥{needed} cases to reliably detect a 10pp shift."
             )
-            # The saturation warning counts evaluated cases, not total; it may
-            # defer to this warning only when both are about the same n.
-            power_warned = report.total == report.evaluated
 
-    _print_saturation_monitor(report, power_warned)
+    _print_saturation_monitor(report)
     _print_zero_pass_footer(report)
 
     # Judge reliability
@@ -199,7 +196,7 @@ def print_report(report: EvalReport) -> None:
     console.print()
 
 
-def _print_saturation_monitor(report: EvalReport, power_warned: bool = False) -> None:
+def _print_saturation_monitor(report: EvalReport) -> None:
     """Ceiling-side warning: a suite at 100% can't detect improvement.
 
     Capability suites (purpose != 'regression') get a graduation nudge
@@ -232,24 +229,14 @@ def _print_saturation_monitor(report: EvalReport, power_warned: bool = False) ->
     if not report.saturated or report.evaluated < 3:
         return
     wilson_lower = report.pass_rate_ci()[0]
-    # The power warning and min_detectable_regression use different baseline
-    # pass rates (0.70 vs the observed rate capped at 0.95), so at the same n
-    # they give different figures. Quote one, never both.
-    if power_warned:
-        sensitivity = (
-            f"At n={report.evaluated} the power warning above applies: a real "
-            f"5pp quality drop would look like noise."
-        )
-    else:
-        sensitivity = (
-            f"At n={report.evaluated}, the smallest regression this suite can "
-            f"detect at 80% power is [bold]~{report.min_detectable_regression:.0%}[/]"
-            f" — a real 5pp quality drop would look like noise."
-        )
+    mde = report.min_detectable_regression
     console.print(
         f"  [yellow]⚠ Saturated:[/] {report.passed}/{report.evaluated} trials "
         f"passed. All this run can claim is a pass rate ≥ {wilson_lower:.1%} "
-        f"(95% Wilson). {sensitivity} Graduate this suite to a "
+        f"(95% Wilson). At n={report.evaluated}, the smallest regression this "
+        f"suite can detect at 80% power is [bold]~{mde:.0%}[/] (from the "
+        f"observed pass rate, capped at 95%) — a real 5pp "
+        f"quality drop would look like noise. Graduate this suite to a "
         f"regression suite (purpose='regression') and add harder capability "
         f"tasks."
     )

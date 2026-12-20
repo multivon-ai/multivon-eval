@@ -1,18 +1,32 @@
 """A small saturated suite gets the power warning and the saturation warning.
 
-They used to quote two different minimum detectable changes for the same n
+They quote two different minimum detectable changes for the same n
 (n = 3: "~100%" from baseline 0.70 and "~50%" from baseline 0.95), which
-reads as a contradiction. When the power warning has printed its figure, the
-saturation warning must not print a second one.
+read as a contradiction while neither said which baseline it used. Each
+figure now names its baseline, and each moves smoothly with n: one more
+case never makes a figure disappear or jump.
+
+Expected figures come from the closed form for a two-sided two-sample test
+of proportions with equal variance at baseline p (stdlib NormalDist), not
+from the library: delta = (z_0.975 + z_0.80) * sqrt(2 p (1 - p) / n),
+capped at 1.
 """
 from __future__ import annotations
 
+import math
 import re
+from statistics import NormalDist
 
 import pytest
 
 from multivon_eval.result import CaseResult, EvalReport, EvalResult
 from multivon_eval.reporters.terminal import print_report
+
+_Z = NormalDist().inv_cdf(0.975) + NormalDist().inv_cdf(0.80)
+
+
+def _mde_pct(n: int, p: float) -> int:
+    return round(100 * min(_Z * math.sqrt(2 * p * (1 - p) / n), 1.0))
 
 
 def _saturated(n: int, model_errors: int = 0) -> EvalReport:
@@ -36,42 +50,62 @@ def _printed(report: EvalReport, capsys) -> str:
     return " ".join(capsys.readouterr().out.split())
 
 
+_POWER = re.compile(
+    r"Power warning: (\d+) case\(s\) . minimum detectable change at 80% power "
+    r"is ~(\d+)% \(assuming a 70% baseline pass rate\)"
+)
+_SAT = re.compile(
+    r"At n=(\d+), the smallest regression this suite can detect at 80% power "
+    r"is ~(\d+)% \(from the observed pass rate, capped at 95%\)"
+)
+
+
 @pytest.mark.parametrize("n", [3, 5, 30, 81, 82])
-def test_one_detectable_change_figure_when_both_warnings_fire(n, capsys):
+def test_both_figures_name_their_baseline(n, capsys):
     out = _printed(_saturated(n), capsys)
-    assert "Power warning" in out
-    assert "Saturated" in out
+    power = _POWER.search(out)
+    sat = _SAT.search(out)
+    assert power and sat, out
+    assert (int(power.group(1)), int(power.group(2))) == (n, _mde_pct(n, 0.70))
+    assert (int(sat.group(1)), int(sat.group(2))) == (n, _mde_pct(n, 0.95))
     assert "Graduate" in out
-    figures = re.findall(r"at 80% power is ~(\d+)%", out)
-    assert len(figures) == 1, out
+
+
+def test_quickstart_size_figures(capsys):
+    # n = 3: 0.70 baseline gives 1.0 (capped), 0.95 baseline gives 0.4985.
+    out = _printed(_saturated(3), capsys)
+    assert _POWER.search(out).group(2) == "100"
+    assert _SAT.search(out).group(2) == "50"
+
+
+@pytest.mark.parametrize("n,power_pct,sat_pct", [(82, 20, 10), (83, None, 9)])
+def test_no_jump_at_the_power_warning_boundary(n, power_pct, sat_pct, capsys):
+    # 0.70 baseline: 0.2005 at n = 82, 0.1993 at n = 83, so the power warning
+    # (threshold 0.20) stops at 82. The saturation figure goes 0.0954 to
+    # 0.0948 and is printed at both sizes.
+    out = _printed(_saturated(n), capsys)
+    power = _POWER.search(out)
+    if power_pct is None:
+        assert power is None, out
+    else:
+        assert int(power.group(2)) == power_pct == _mde_pct(n, 0.70)
+    assert int(_SAT.search(out).group(2)) == sat_pct == _mde_pct(n, 0.95)
 
 
 def test_large_saturated_suite_keeps_its_own_figure(capsys):
-    # n = 100: the power warning stays quiet (MDE 0.18 at baseline 0.70),
-    # so the saturation warning is the only place the figure appears.
     out = _printed(_saturated(100), capsys)
     assert "Power warning" not in out
-    assert "Saturated" in out
-    assert len(re.findall(r"at 80% power is ~(\d+)%", out)) == 1
+    assert int(_SAT.search(out).group(2)) == _mde_pct(100, 0.95)
 
 
-def test_boundary_83_has_no_power_warning(capsys):
-    # min_detectable_effect(82) = 0.2005 and (83) = 0.1993, so the power
-    # warning (threshold 0.20) prints up to n = 82, as the changelog says.
-    out = _printed(_saturated(83), capsys)
-    assert "Power warning" not in out
-    assert "Saturated" in out
-    assert len(re.findall(r"at 80% power is ~(\d+)%", out)) == 1
-
-
-def test_errored_cases_do_not_borrow_the_power_warning(capsys):
-    # 3 passed + 47 model errors: the power warning is about total = 50, the
-    # saturation warning about evaluated = 3. The saturation line must not
-    # defer to a warning computed for a different n.
-    report = _saturated(3, model_errors=47)
-    assert report.total == 50 and report.evaluated == 3
+@pytest.mark.parametrize("passed,errors", [(3, 1), (3, 47)])
+def test_errored_cases_each_figure_states_its_n(passed, errors, capsys):
+    # The power warning counts every case, the saturation line only evaluated
+    # ones; each prints its own n next to its figure.
+    report = _saturated(passed, model_errors=errors)
     out = _printed(report, capsys)
-    assert "Power warning: 50 case(s)" in out
-    assert "Saturated" in out
-    assert "power warning above applies" not in out
-    assert re.search(r"At n=3, the smallest regression .* is ~\d+%", out), out
+    power = _POWER.search(out)
+    sat = _SAT.search(out)
+    total = passed + errors
+    assert (int(power.group(1)), int(power.group(2))) == (total, _mde_pct(total, 0.70))
+    assert (int(sat.group(1)), int(sat.group(2))) == (passed, _mde_pct(passed, 0.95))

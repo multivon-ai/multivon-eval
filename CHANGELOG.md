@@ -4,18 +4,16 @@ All notable changes to `multivon-eval`. The format follows [Keep a Changelog](ht
 
 ## [Unreleased]
 
-### One detectable-change figure for small saturated suites
+### Small-suite warnings say which baseline each detectable change assumes
 
-- A saturated suite of 3 to 82 cases printed the power warning and the
+- A saturated suite of 3 to 82 cases prints the power warning and the
   saturation warning with two different minimum detectable changes for the
-  same n (the quickstart at n = 3 said "~100%" and then "~50%"). The power
-  warning computes at a baseline pass rate of 0.70 and the saturation
-  warning at the observed rate capped at 0.95. When the power warning
-  prints and every case was evaluated, the saturation warning now refers to
-  it instead of quoting its own figure. If some cases errored, the two
-  warnings count different cases (all cases against evaluated ones), so the
-  saturation warning keeps its own figure. `min_detectable_regression` and
-  the JSON report are unchanged.
+  same n (the quickstart at n = 3 says "~100%" and then "~50%"), and
+  neither said why. The power warning computes at a baseline pass rate of
+  0.70 and the saturation warning at the observed rate capped at 0.95. Each
+  line now names its baseline: "(assuming a 70% baseline pass rate)" and
+  "(from the observed pass rate, capped at 95%)". The figures themselves,
+  `min_detectable_regression` and the JSON report are unchanged.
 
 ### Pairwise reports named a winner without significant evidence
 
