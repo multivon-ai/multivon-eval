@@ -55,6 +55,9 @@ def test_judge_exception_is_an_error_not_a_tie(monkeypatch):
         ("Response **B**", "B"),
         ("**Response B**", "B"),
         ("B - a clearer answer", "B"),  # lowercase article is not option A
+        # "ß" upper-cases to "SS"; the tail must still be read as written.
+        ("B - straße is a fine answer", "B"),
+        ("b - größer, a clear win", "B"),
         ("Tie - A and B are equal", "Tie"),
         # A separator tail that names the other option is a comparison.
         ("A, B are equal", "Error"),

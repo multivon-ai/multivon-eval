@@ -11,7 +11,8 @@ import re
 _DECOR = r"[*_'\"`]*"
 _VERDICT = re.compile(
     rf"^{_DECOR}(?:RESPONSE\s+{_DECOR})?(A|B|TIE){_DECOR}\s*"
-    r"(?:[.:!),;\-\u2013\u2014](?P<tail>.*))?$"
+    r"(?:[.:!),;\-\u2013\u2014](?P<tail>.*))?$",
+    re.IGNORECASE,
 )
 # Text after the separator that names another option ("A, B are equal",
 # "A: weak; B: strong", "A-B") makes the line a comparison, not a verdict.
@@ -32,14 +33,13 @@ def parse_pairwise_verdict(raw: str) -> str:
     """
     lines = raw.strip().splitlines()
     original = lines[0].strip() if lines else ""
-    m = _VERDICT.match(original.upper())
+    # Match the judge's own text: upper-casing first shifts offsets when a
+    # character expands ("ß" -> "SS") and leaves the tail upper-cased.
+    m = _VERDICT.match(original)
     if not m:
         return "Error"
-    verdict = m.group(1)
+    verdict = m.group(1).upper()
     tail = m.group("tail") or ""
-    if tail and len(original) == len(original.upper()):
-        # Same length, so offsets line up: read the tail in the judge's case.
-        tail = original[m.start("tail"):]
     if verdict == "TIE":
         if _names(tail, "A") != _names(tail, "B"):
             return "Error"
