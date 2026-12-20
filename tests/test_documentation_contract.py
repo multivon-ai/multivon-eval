@@ -44,7 +44,7 @@ def test_readme_commands_match_cli_contract() -> None:
 def test_readme_leads_with_current_release_and_public_surfaces() -> None:
     readme = _read("README.md")
     assert f"Current release: {multivon_eval.__version__}" in readme
-    assert f"Current release — {multivon_eval.__version__}" in readme
+    assert f"## Current release: {multivon_eval.__version__}" in readme
     assert "September 21, 2026" in readme
     assert "eval-framework-benchmark" not in readme
     assert len(readme.splitlines()) < 350

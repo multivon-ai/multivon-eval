@@ -4,6 +4,8 @@ All notable changes to `multivon-eval`. The format follows [Keep a Changelog](ht
 
 ## [Unreleased]
 
+## [0.20.1] — 2026-12-21
+
 ### Pairwise reports named a winner without significant evidence
 
 - Correction: `PairwiseReport` (returned by `suite.run_pairwise()`) printed
@@ -86,6 +88,13 @@ All notable changes to `multivon-eval`. The format follows [Keep a Changelog](ht
   external audit of `case_gates.py`.
 - `gate_hardness` docstring corrected: a case with an unmeasured shot is not
   kept (the code already did this; the docstring said it was retained).
+
+### PyPI summary says what the library does differently
+
+- The package summary shown on PyPI changed from "AI evaluation for teams
+  that ship models to production" to "LLM and agent evaluation with
+  confidence intervals, judge calibration and significance-tested
+  comparisons. Local-first."
 
 ## [0.20.0] — 2026-09-21
 
