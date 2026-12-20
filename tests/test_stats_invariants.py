@@ -288,6 +288,23 @@ def test_mcnemar_rejection_region_matches_definition_up_to_150():
 
 
 
+# --- bootstrap_interval docstring (E16, first part) -------------------------
+# The percentile bootstrap of n identical scores resamples only that value, so
+# the interval has zero width. The docstring states this and the Wilson
+# interval for 5 of 5; the probability 0.9**n is a closed form.
+def test_bootstrap_docstring_zero_width_claim():
+    from multivon_eval.experiments import bootstrap_interval, wilson_interval
+
+    assert bootstrap_interval([1.0] * 5) == (1.0, 1.0)
+    assert bootstrap_interval([1.0] * 10) == (1.0, 1.0)
+    lo, hi = wilson_interval(5, 5)
+    # z = 1.96: lower = n / (n + z**2) = 5 / 8.8415 = 0.5655
+    assert lo == pytest.approx(5 / (5 + NormalDist().inv_cdf(0.975) ** 2), abs=1e-12)
+    assert hi == 1.0
+    assert round(0.9 ** 5, 2) == 0.59 and round(0.9 ** 10, 2) == 0.35
+
+
+
 # --- Bayesian credible interval above n = 100 (E17) -------------------------
 # bayesian_interval uses the Beta(k + 1, n - k + 1) posterior. At k = 0 the
 # posterior is Beta(1, n + 1) with CDF 1 - (1 - x)**(n + 1), and at k = n it is

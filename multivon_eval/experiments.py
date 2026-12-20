@@ -412,8 +412,12 @@ def bootstrap_interval(
     """
     Bootstrap confidence interval for the mean of a list of scores.
 
-    Preferred over Wilson for continuous scores or when N < 30.
-    Uses the percentile method.
+    Percentile method. Use it for continuous scores with a few dozen cases or
+    more. With few cases it is too narrow: when every score is the same the
+    interval has zero width, so five passing 0/1 scores give (1.0, 1.0) while
+    wilson_interval(5, 5) gives about (0.57, 1.0). If the true pass rate is
+    0.9, that happens in 0.9**n of runs: 59% at n = 5, 35% at n = 10. For 0/1
+    pass/fail scores use wilson_interval instead.
 
     Args:
         scores:     List of float scores (0.0–1.0).
