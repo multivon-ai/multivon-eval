@@ -805,11 +805,14 @@ class EvalSuite:
 
         if verbose:
             print(report)
-            if report.errors:
-                print(
-                    f"  Judge errors: {report.errors} of {report.total} "
-                    f"(no verdict; not counted as wins or ties)"
-                )
+        if report.total and report.errors == report.total:
+            import warnings
+            warnings.warn(
+                f"run_pairwise: all {report.total} judge calls failed or gave no "
+                f"verdict; the report holds no comparison. First error: "
+                f"{report.results[0].reason[:200]}",
+                RuntimeWarning, stacklevel=2,
+            )
 
         return report
 

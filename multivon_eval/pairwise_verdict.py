@@ -8,16 +8,43 @@ import re
 # "Response", text after a separator such as "Tie - both equal"), and nothing
 # else: the old first-letter rule read "ANSWER: B" as a win for A and "Both
 # are fine" as a win for B.
+_DECOR = r"[*_'\"`]*"
 _VERDICT = re.compile(
-    r"^[*_'\"`]*(?:RESPONSE\s+)?(A|B|TIE)[*_'\"`]*\s*(?:[.:!),;\-\u2013\u2014].*)?$"
+    rf"^{_DECOR}(?:RESPONSE\s+{_DECOR})?(A|B|TIE){_DECOR}\s*"
+    r"(?:[.:!),;\-\u2013\u2014](?P<tail>.*))?$"
 )
+# Text after the separator that names another option ("A, B are equal",
+# "A: weak; B: strong", "A-B") makes the line a comparison, not a verdict.
+# Letters are matched in the judge's own case so the article "a" in
+# "B - a clearer answer" does not count.
+def _names(tail: str, option: str) -> bool:
+    if option == "TIE":
+        return re.search(r"\btie\b", tail, re.IGNORECASE) is not None
+    return re.search(rf"(?<![A-Za-z]){option}(?![A-Za-z])", tail) is not None
 
 
 def parse_pairwise_verdict(raw: str) -> str:
-    """Return "A", "B" or "Tie", or "Error" when the first line is not a verdict."""
+    """Return "A", "B" or "Tie", or "Error" when the first line is not a verdict.
+
+    A line whose text after the separator names a different option is an
+    error. For "Tie", naming only one of A or B ("Tie, though A is better")
+    is an error; naming both or neither is a tie.
+    """
     lines = raw.strip().splitlines()
-    first = lines[0].strip().upper() if lines else ""
-    m = _VERDICT.match(first)
+    original = lines[0].strip() if lines else ""
+    m = _VERDICT.match(original.upper())
     if not m:
         return "Error"
-    return "Tie" if m.group(1) == "TIE" else m.group(1)
+    verdict = m.group(1)
+    tail = m.group("tail") or ""
+    if tail and len(original) == len(original.upper()):
+        # Same length, so offsets line up: read the tail in the judge's case.
+        tail = original[m.start("tail"):]
+    if verdict == "TIE":
+        if _names(tail, "A") != _names(tail, "B"):
+            return "Error"
+        return "Tie"
+    other = "B" if verdict == "A" else "A"
+    if _names(tail, other) or _names(tail, "TIE"):
+        return "Error"
+    return verdict

@@ -267,7 +267,12 @@ class PairwiseReport:
 
     @property
     def errors(self) -> int:
-        """Cases with no judge verdict; neither wins nor ties."""
+        """Cases with no judge verdict; neither wins nor ties.
+
+        The sign test leaves these out. That is only safe if failures are
+        unrelated to which response is better; a judge that errors more
+        often on long or unusual outputs can bias the decided pairs.
+        """
         return sum(1 for r in self.results if r.winner == "Error")
 
     @property
@@ -315,10 +320,16 @@ class PairwiseReport:
             verdict = f"{leader}  (p={p:.3f}, significant)"
         else:
             verdict = f"No significant difference  (p={p:.3f})"
+        errors = (
+            f"\n  Judge errors: {self.errors} of {self.total} "
+            f"(no verdict; not counted as wins or ties)"
+            if self.errors else ""
+        )
         return (
             f"Pairwise: {label_a} vs {label_b}  ({self.total} cases)\n"
             f"  {label_a} wins: {self.wins_a}  "
-            f"{label_b} wins: {self.wins_b}  Ties: {self.ties}\n"
+            f"{label_b} wins: {self.wins_b}  Ties: {self.ties}"
+            f"{errors}\n"
             f"  Verdict: {verdict}"
         )
 
