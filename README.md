@@ -257,8 +257,9 @@ Use `multivon-eval --help` for all commands.
 
 0.20.1 is a correctness release. `suite.run_pairwise()` reports no longer name a
 winner unless the sign test is significant; before, 3 wins to 1 printed model A
-as the verdict at p = 0.617. Wilson interval bounds are now exactly 0 and 1 at
-zero and all passes. Generated non-Latin cases are no longer dropped as
+as the verdict at p = 0.617 (the exact sign test now used gives 0.625). The
+Wilson lower bound at zero passes is now exactly 0, and the upper bound at all
+passes exactly 1. Generated non-Latin cases are no longer dropped as
 duplicates. Four docstrings that gave wrong numbers or advice are corrected
 (`runs_needed`, `min_detectable_effect`, `benjamini_hochberg`,
 `bootstrap_interval`), and `runs_needed` now rejects a target pass rate above 1.
