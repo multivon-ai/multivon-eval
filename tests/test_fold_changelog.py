@@ -82,12 +82,41 @@ def test_check_rejects_malformed_fragments(tmp_path, text):
     assert (root / "CHANGELOG.md").read_text(encoding="utf-8") == before
 
 
-@pytest.mark.parametrize("argv", [["v0.20.2", "2026-12-22"], ["0.20.2", "22-12-2026"]])
+@pytest.mark.parametrize("name", ["topic.txt", "topic", "topic.MD.bak"])
+def test_non_md_file_in_fragments_dir_is_refused(tmp_path, name, capsys):
+    # A misnamed fragment must fail --check, not vanish from the release.
+    root = _repo(tmp_path, "", {"x.md": "### X\n\n- x\n", name: "### Y\n\n- y\n"})
+    before = (root / "CHANGELOG.md").read_text(encoding="utf-8")
+    assert fc.main(["--check", "--root", str(root)]) == 1
+    assert name in capsys.readouterr().err
+    assert fc.main(["0.20.2", "2026-12-22", "--root", str(root)]) == 1
+    assert (root / "CHANGELOG.md").read_text(encoding="utf-8") == before
+    assert (root / "changelog.d" / "x.md").exists()
+
+
+def test_missing_fragments_dir_is_refused(tmp_path, capsys):
+    root = _repo(tmp_path, "### Legacy\n\n- l\n\n", {})
+    shutil.rmtree(root / "changelog.d")
+    assert fc.main(["--check", "--root", str(root)]) == 1
+    assert "changelog.d" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    "argv",
+    [
+        ["v0.20.2", "2026-12-22"],
+        ["0.20.2", "22-12-2026"],
+        ["0.20.2", "20261222"],  # date.fromisoformat accepts this on 3.11+
+        ["0.20.2", "2026-W52-2"],  # ISO week date, also accepted on 3.11+
+        ["0.20.2", "2026-02-30"],
+    ],
+)
 def test_bad_version_or_date_writes_nothing(tmp_path, argv):
     root = _repo(tmp_path, "", {"x.md": "### X\n\n- x\n"})
     before = (root / "CHANGELOG.md").read_text(encoding="utf-8")
-    with pytest.raises((SystemExit, ValueError)):
+    with pytest.raises(SystemExit) as exc:
         fc.main(argv + ["--root", str(root)])
+    assert exc.value.code == 2  # argparse usage error, not a traceback
     assert (root / "CHANGELOG.md").read_text(encoding="utf-8") == before
     assert (root / "changelog.d" / "x.md").exists()
 

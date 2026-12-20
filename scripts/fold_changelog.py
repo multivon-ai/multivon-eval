@@ -27,10 +27,26 @@ UNRELEASED = "## [Unreleased]"
 _VERSION = re.compile(r"^\d+\.\d+\.\d+(?:[.-]?(?:a|b|rc|post|dev)\d+)?$")
 
 
-def fragment_paths(fragments_dir: Path) -> list[Path]:
-    return sorted(
-        p for p in fragments_dir.glob("*.md") if p.name.lower() != "readme.md"
-    )
+_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
+
+
+def fragment_paths(fragments_dir: Path) -> tuple[list[Path], list[str]]:
+    """Return the fragments in name order and the problems with the directory.
+
+    Anything in changelog.d/ other than README.md and *.md fragments is an
+    error: a misnamed fragment would otherwise be left out of the release.
+    """
+    if not fragments_dir.is_dir():
+        return [], [f"{fragments_dir.name}/ is missing"]
+    paths, problems = [], []
+    for p in sorted(fragments_dir.iterdir()):
+        if p.name == "README.md":
+            continue
+        if p.is_file() and p.suffix == ".md":
+            paths.append(p)
+        else:
+            problems.append(f"{p.name}: not a fragment; name it <topic>.md")
+    return paths, problems
 
 
 def check_fragment(path: Path) -> list[str]:
@@ -75,8 +91,8 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
 
     frag_dir = args.root / "changelog.d"
-    paths = fragment_paths(frag_dir)
-    problems = [p for path in paths for p in check_fragment(path)]
+    paths, problems = fragment_paths(frag_dir)
+    problems += [p for path in paths for p in check_fragment(path)]
     if problems:
         print("\n".join(problems), file=sys.stderr)
         return 1
@@ -86,7 +102,13 @@ def main(argv: list[str] | None = None) -> int:
     if not args.version or not _VERSION.match(args.version):
         ap.error("give a version such as 0.20.2")
     day = args.date or date.today().isoformat()
-    date.fromisoformat(day)  # rejects a malformed date before anything is written
+    # The regex first: on 3.11+ fromisoformat also takes 20261222 and 2026-W52-2.
+    try:
+        valid_day = bool(_DATE.fullmatch(day)) and date.fromisoformat(day) is not None
+    except ValueError:
+        valid_day = False
+    if not valid_day:
+        ap.error(f"date must be YYYY-MM-DD, got {day!r}")
 
     changelog_path = args.root / "CHANGELOG.md"
     old = changelog_path.read_text(encoding="utf-8")
