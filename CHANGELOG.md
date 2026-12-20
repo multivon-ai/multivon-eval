@@ -17,6 +17,27 @@ All notable changes to `multivon-eval`. The format follows [Keep a Changelog](ht
   ties, or no cases) instead of 1.0, matching `ReportDiff.mcnemar_p`. Code
   that compares the result with a number must handle `None`.
 
+### `bootstrap_interval` docstring no longer recommends it for small n
+
+- Correction: the docstring said the bootstrap interval is "preferred over
+  Wilson for continuous scores or when N < 30". The percentile bootstrap is
+  too narrow with few cases: when every score is the same it returns a
+  zero-width interval, so five passing 0/1 scores give (1.0, 1.0) where
+  `wilson_interval(5, 5)` gives about (0.57, 1.0). With a true pass rate of
+  0.9 that happens in 59% of runs at n = 5 and 35% at n = 10. The docstring
+  now says to use it for continuous scores with a few dozen cases or more,
+  and `wilson_interval` for pass/fail scores. The function is unchanged.
+
+### Wilson interval bounds at 0 and n passes are exact
+
+- For some n, `wilson_interval(0, n)` returned a lower bound slightly above
+  0 (2.8e-17 for n = 5), and `wilson_interval(n, n)` an upper bound of
+  0.9999999999999999, so the interval did not contain the observed rate. The
+  closed form gives exactly 0 and 1; floating point missed by about 1e-16.
+  Those two bounds are now exactly 0.0 and 1.0. Printed rates do not change
+  at any shown precision. `pass_rate_ci()` and the pass^k interval use this
+  function and get the same fix.
+
 ### `verbose=False` no longer prints "report saved" lines
 
 - `suite.run(..., save_json=..., save_html=..., save_junit_xml=...,
