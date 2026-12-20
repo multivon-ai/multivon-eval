@@ -286,31 +286,40 @@ class PairwiseReport:
     def total(self) -> int:
         return len(self.results)
 
-    def p_value(self) -> float:
-        """Sign test p-value (H0: wins_a == wins_b, ties excluded)."""
-        n = self.wins_a + self.wins_b
-        if n == 0:
-            return 1.0
-        stat = (abs(self.wins_a - self.wins_b) - 1) ** 2 / n
-        from .experiments import _norm_cdf
-        return 2 * (1 - _norm_cdf(math.sqrt(stat)))
+    def p_value(self) -> float | None:
+        """Two-sided sign test p-value (H0: P(A wins) = 1/2, ties excluded).
+
+        Exact binomial for up to 100 decided pairs, continuity-corrected
+        normal approximation above that (the same procedure as
+        :func:`multivon_eval.experiments.mcnemar_test`, whose discordant
+        pairs are exactly the decided pairs here). Returns ``None`` when no
+        pair was decided: the test is undefined, and 1.0 would read as
+        "tested and found no difference".
+        """
+        if self.wins_a + self.wins_b == 0:
+            return None
+        from .experiments import mcnemar_test
+        return mcnemar_test(
+            [True] * self.wins_a + [False] * self.wins_b,
+            [False] * self.wins_a + [True] * self.wins_b,
+        )
 
     def __str__(self) -> str:
         p = self.p_value()
-        sig = "significant" if p < 0.05 else "not significant"
         label_a = self.model_a_id or "Model A"
         label_b = self.model_b_id or "Model B"
-        if self.wins_a > self.wins_b:
-            verdict = label_a
-        elif self.wins_b > self.wins_a:
-            verdict = label_b
+        if p is None:
+            verdict = "No decided pairs, no evidence either way"
+        elif p < 0.05:
+            leader = label_a if self.wins_a > self.wins_b else label_b
+            verdict = f"{leader}  (p={p:.3f}, significant)"
         else:
-            verdict = "Tie"
+            verdict = f"No significant difference  (p={p:.3f})"
         return (
             f"Pairwise: {label_a} vs {label_b}  ({self.total} cases)\n"
             f"  {label_a} wins: {self.wins_a}  "
             f"{label_b} wins: {self.wins_b}  Ties: {self.ties}\n"
-            f"  Verdict: {verdict}  (p={p:.3f}, {sig})"
+            f"  Verdict: {verdict}"
         )
 
 
