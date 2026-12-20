@@ -4,6 +4,30 @@ All notable changes to `multivon-eval`. The format follows [Keep a Changelog](ht
 
 ## [Unreleased]
 
+### Pairwise reports named a winner without significant evidence
+
+- Correction: `PairwiseReport` (returned by `suite.run_pairwise()`) printed
+  the model with more wins as the verdict even when the sign test was not
+  significant. 3 wins to 1 printed "Verdict: A (p=0.617, not significant)".
+  The verdict is now "No significant difference" unless p < 0.05.
+- `PairwiseReport.p_value()` now uses the exact two-sided sign test for up to
+  100 decided pairs (3 to 1 gives 0.625, not 0.617) and the same
+  continuity-corrected approximation as `mcnemar_test` above that.
+- `PairwiseReport.p_value()` returns `None` when no pair was decided (all
+  ties, or no cases) instead of 1.0, matching `ReportDiff.mcnemar_p`. Code
+  that compares the result with a number must handle `None`.
+
+### `bootstrap_interval` docstring no longer recommends it for small n
+
+- Correction: the docstring said the bootstrap interval is "preferred over
+  Wilson for continuous scores or when N < 30". The percentile bootstrap is
+  too narrow with few cases: when every score is the same it returns a
+  zero-width interval, so five passing 0/1 scores give (1.0, 1.0) where
+  `wilson_interval(5, 5)` gives about (0.57, 1.0). With a true pass rate of
+  0.9 that happens in 59% of runs at n = 5 and 35% at n = 10. The docstring
+  now says to use it for continuous scores with a few dozen cases or more,
+  and `wilson_interval` for pass/fail scores. The function is unchanged.
+
 ### Wilson interval bounds at 0 and n passes are exact
 
 - For some n, `wilson_interval(0, n)` returned a lower bound slightly above
