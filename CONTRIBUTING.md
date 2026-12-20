@@ -93,9 +93,11 @@ to the same standard:
 
 - No unverifiable claims — in code comments, docs, or benchmark copy. If you
   can't point at the data or the test, don't write the sentence.
-- Every reported measurement (a rate, score or other estimate) carries its n
-  and a confidence interval. If you cannot compute the interval, report the
-  measurement as unknown.
+- Every reported aggregate estimate (a rate or a mean score over a set of
+  cases, including "3 of 50 failed") carries its n and a confidence interval.
+  If you cannot compute the interval, for example at n = 1, report the
+  observed value with its n and write the interval as UNKNOWN. A single
+  case's own score is an observation, not an estimate, and needs no interval.
 - Prefer an honest `UNKNOWN` over a confident wrong answer, in evaluator
   output and in documentation alike.
 - If a measurement catches a mistake of ours, we publish the correction, not
