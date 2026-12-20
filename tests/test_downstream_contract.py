@@ -97,9 +97,11 @@ def test_suite_run_accepts_the_keywords_eval_action_passes():
     # eval-action src/runner.py: suite.run(model_fn, runs=, workers=, verbose=False)
     from multivon_eval import EvalSuite
 
-    params = inspect.signature(EvalSuite.run).parameters
-    for name in ("runs", "workers", "verbose"):
-        assert name in params, name
+    # Bind the exact call shape, so a keyword-only model_fn or a positional-only
+    # runs fails here instead of passing a name-in-parameters check.
+    inspect.signature(EvalSuite.run).bind(
+        object(), lambda s: s, runs=1, workers=1, verbose=False
+    )
 
 
 def test_compare_reports_dict_has_the_keys_multivon_mcp_flattens():
@@ -123,6 +125,13 @@ def test_compare_reports_dict_has_the_keys_multivon_mcp_flattens():
 
 def _report_json_paths():
     return sorted(FIXTURES.glob("*.json"))
+
+
+def test_frozen_report_fixtures_are_present():
+    # The parametrized tests below collect nothing (a skip, not a failure) if
+    # the fixtures move or vanish; this makes that a failure.
+    names = {p.name for p in _report_json_paths()}
+    assert names >= {"legacy-v1.json", "published-0.18.0.json"}, names
 
 
 @pytest.mark.parametrize("path", _report_json_paths(), ids=lambda p: p.name)
@@ -163,5 +172,6 @@ def test_frozen_reports_load_through_from_dict(path):
     # multivon-mcp loads saved reports with EvalReport.from_dict(json.loads(...)).
     from multivon_eval import EvalReport
 
-    report = EvalReport.from_dict(json.loads(path.read_text(encoding="utf-8")))
-    assert report.total == len(json.loads(path.read_text())["cases"])
+    data = json.loads(path.read_text(encoding="utf-8"))
+    report = EvalReport.from_dict(data)
+    assert report.total == len(data["cases"])
