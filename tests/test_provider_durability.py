@@ -70,10 +70,22 @@ def test_journal_rejects_changed_storage_identity(tmp_path):
             journal.events()
 
 
+def _google_http_module():
+    # google-genai 3.x depends on httpx2 (a fork of httpx) and imports httpx only
+    # when it happens to be installed; 1.x uses httpx. Mock with the module the
+    # installed SDK uses, as the anthropic test above does.
+    pytest.importorskip('google.genai')
+    import importlib
+    module = importlib.import_module('google.genai._api_client')
+    http = getattr(module, 'httpx2', None) or getattr(module, 'httpx', None)
+    if http is None:
+        pytest.fail('google.genai._api_client exposes neither httpx2 nor httpx')
+    return http
+
+
 @pytest.mark.parametrize('asynchronous', [False, True])
 def test_google_native_wire_with_explicit_async_httpx(asynchronous, monkeypatch):
-    pytest.importorskip('google.genai')
-    import httpx
+    httpx = _google_http_module()
     monkeypatch.setenv('GOOGLE_API_KEY', 'fixture-secret-never-save')
     usage = {'promptTokenCount': 12, 'candidatesTokenCount': 3,
              'thoughtsTokenCount': 4, 'cachedContentTokenCount': 2, 'totalTokenCount': 19}
@@ -103,8 +115,7 @@ def test_google_native_wire_with_explicit_async_httpx(asynchronous, monkeypatch)
 
 
 def test_google_default_async_discloses_unobserved_wire(monkeypatch):
-    pytest.importorskip('google.genai')
-    import httpx
+    httpx = _google_http_module()
     monkeypatch.setenv('GOOGLE_API_KEY', 'fixture')
     options = google_http_options(9)
     assert 'async_client_args' not in options
