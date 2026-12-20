@@ -1,6 +1,7 @@
 """Offline checks for release facts and executable commands in the docs."""
 from __future__ import annotations
 
+import datetime
 import inspect
 import re
 import subprocess
@@ -45,7 +46,17 @@ def test_readme_leads_with_current_release_and_public_surfaces() -> None:
     readme = _read("README.md")
     assert f"Current release: {multivon_eval.__version__}" in readme
     assert f"## Current release: {multivon_eval.__version__}" in readme
-    assert "September 21, 2026" in readme
+    # The README release line must carry the date of this version's changelog heading.
+    changelog = _read("CHANGELOG.md")
+    heading = re.search(
+        rf"^## \[{re.escape(multivon_eval.__version__)}\] \S+ (\d{{4}})-(\d{{2}})-(\d{{2}})$",
+        changelog,
+        re.M,
+    )
+    assert heading, f"CHANGELOG.md has no dated heading for {multivon_eval.__version__}"
+    released = datetime.date(*(int(g) for g in heading.groups()))
+    stated = f"{released:%B} {released.day}, {released.year}"
+    assert f"**Current release: {multivon_eval.__version__} ({stated}).**" in readme
     assert "eval-framework-benchmark" not in readme
     assert len(readme.splitlines()) < 350
     assert readme.index("## Start in 30 seconds") < readme.index("## Why use it")
