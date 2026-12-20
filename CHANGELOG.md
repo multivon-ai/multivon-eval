@@ -4,6 +4,22 @@ All notable changes to `multivon-eval`. The format follows [Keep a Changelog](ht
 
 ## [Unreleased]
 
+### Small-suite warnings name their baseline and print points, not percent
+
+- A saturated suite of 3 to 82 cases prints the power warning and the
+  saturation warning with two different minimum detectable changes for the
+  same n (the README quickstart at n = 3: "~100%", then "~50%"), and
+  neither said why. The power warning computes at a baseline pass rate of
+  0.70; the saturation warning at the observed rate capped at 0.95. Each
+  line now names its baseline: "(assuming a 70% baseline pass rate)" and
+  "(from the observed pass rate, capped at 95%)".
+- Changed: both figures are now printed in percentage points ("~100pp",
+  "~50pp") instead of "%". The figure is an absolute difference of pass
+  rates, the same unit as the "10pp shift" and "5pp quality drop" in the
+  same lines; "~50%" could be read as a relative drop. The values,
+  `min_detectable_effect`, `min_detectable_regression` and the JSON report
+  are unchanged.
+
 ### Pairwise reports named a winner without significant evidence
 
 - Correction: `PairwiseReport` (returned by `suite.run_pairwise()`) printed

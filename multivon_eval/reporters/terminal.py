@@ -177,7 +177,8 @@ def print_report(report: EvalReport) -> None:
             needed = runs_needed(0.10)
             console.print(
                 f"  [yellow]⚡ Power warning:[/] {report.total} case(s) — "
-                f"minimum detectable change at 80% power is [bold]~{mde:.0%}[/]. "
+                f"minimum detectable change at 80% power is "
+                f"[bold]~{mde * 100:.0f}pp[/] (assuming a 70% baseline pass rate). "
                 f"Add ≥{needed} cases to reliably detect a 10pp shift."
             )
 
@@ -233,7 +234,8 @@ def _print_saturation_monitor(report: EvalReport) -> None:
         f"  [yellow]⚠ Saturated:[/] {report.passed}/{report.evaluated} trials "
         f"passed. All this run can claim is a pass rate ≥ {wilson_lower:.1%} "
         f"(95% Wilson). At n={report.evaluated}, the smallest regression this "
-        f"suite can detect at 80% power is [bold]~{mde:.0%}[/] — a real 5pp "
+        f"suite can detect at 80% power is [bold]~{mde * 100:.0f}pp[/] (from the "
+        f"observed pass rate, capped at 95%) — a real 5pp "
         f"quality drop would look like noise. Graduate this suite to a "
         f"regression suite (purpose='regression') and add harder capability "
         f"tasks."
