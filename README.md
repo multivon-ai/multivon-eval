@@ -16,16 +16,8 @@ No hosted account is required.
 [Documentation](https://docs.multivon.ai/) · [Examples](examples/README.md) ·
 [Benchmarks](benchmarks/README.md) · [Changelog](CHANGELOG.md)
 
-**Current release: 0.20.1 — December 16, 2026.** Python 3.10+, Apache 2.0.
+**Current release: 0.20.1 (December 21, 2026).** Python 3.10+, Apache 2.0.
 [Migration notes](docs/guides/migration-0-19.mdx).
-
-[Case manifests and trial evidence](docs/guides/versioned-evidence.mdx)
-support safer comparisons and regrading. Use Hugging Face for dataset operations,
-[Inspect for execution](docs/guides/inspect-integration.mdx), and Multivon's
-[acceptance policies](docs/guides/acceptance-policies.mdx) for required checks and
-task slices. These features ship in 0.19.0. The
-[implementation program](plans/industrial-evaluation.md) tracks unfinished work;
-[reuse decisions](plans/reuse-decisions.md) keep the integration boundaries explicit.
 
 ## Start in 30 seconds
 
@@ -61,6 +53,16 @@ print(f"{report.passed}/{report.evaluated} passed; {report.errors} errors")
 Open `results.html` to inspect each verdict. The example verifies a small
 lookup fixture; it does not establish the quality of a real AI application.
 Start your own suite by [defining task success](docs/guides/task-success.mdx).
+
+## Evidence, review and integrations (added in 0.19.0)
+
+[Case manifests and trial evidence](docs/guides/versioned-evidence.mdx)
+support safer comparisons and regrading. Use Hugging Face for dataset operations,
+[Inspect for execution](docs/guides/inspect-integration.mdx), and Multivon's
+[acceptance policies](docs/guides/acceptance-policies.mdx) for required checks and
+task slices. These features were added in 0.19.0 and are in the current release. The
+[implementation program](plans/industrial-evaluation.md) tracks unfinished work;
+[reuse decisions](plans/reuse-decisions.md) keep the integration boundaries explicit.
 
 The [Label Studio review bridge](docs/guides/review-labels.mdx)
 exchanges saved text/trace trials and preserves review disagreements and missing
@@ -253,12 +255,17 @@ Use `multivon-eval --help` for all commands.
 
 ## Current release — 0.20.1
 
-0.20.1 fixes the duplicate gate for generated cases, which dropped every
-non-Latin case after the first. It also corrects the `runs_needed` and
-`min_detectable_effect` docstring examples, which were about half the true
-values, and makes `runs_needed` reject a target pass rate above 1. Everything
-below shipped in 0.20.0
+0.20.1 is a correctness release. `suite.run_pairwise()` reports no longer name a
+winner unless the sign test is significant; before, 3 wins to 1 printed model A
+as the verdict at p = 0.617. Wilson interval bounds are now exactly 0 and 1 at
+zero and all passes. Generated non-Latin cases are no longer dropped as
+duplicates. Four docstrings that gave wrong numbers or advice are corrected
+(`runs_needed`, `min_detectable_effect`, `benjamini_hochberg`,
+`bootstrap_interval`), and `runs_needed` now rejects a target pass rate above 1.
+The full list is in the changelog. Everything below shipped in 0.20.0
 (September 21, 2026).
+
+## 0.20.0
 
 - Grade content-bound media in the vision evaluators: bytes are verified against the case's descriptor before a judge sees them, and a missing resolver or changed bytes fail instead of scoring.
 - Make open-weights reasoning judges usable. Their verdicts were truncated into unparseable working, because the reasoning token floor recognised only OpenAI names and was too low for claim extraction.

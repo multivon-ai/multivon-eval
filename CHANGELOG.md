@@ -4,7 +4,56 @@ All notable changes to `multivon-eval`. The format follows [Keep a Changelog](ht
 
 ## [Unreleased]
 
-## [0.20.1] — 2026-12-16
+## [0.20.1] — 2026-12-21
+
+### PyPI summary says what the library does differently
+
+- The package summary shown on PyPI changed from "AI evaluation for teams
+  that ship models to production" to "LLM and agent evaluation with
+  confidence intervals, judge calibration and significance-tested
+  comparisons. Local-first."
+
+### Pairwise reports named a winner without significant evidence
+
+- Correction: `PairwiseReport` (returned by `suite.run_pairwise()`) printed
+  the model with more wins as the verdict even when the sign test was not
+  significant. 3 wins to 1 printed "Verdict: A (p=0.617, not significant)".
+  The verdict is now "No significant difference" unless p < 0.05.
+- `PairwiseReport.p_value()` now uses the exact two-sided sign test for up to
+  100 decided pairs (3 to 1 gives 0.625, not 0.617) and the same
+  continuity-corrected approximation as `mcnemar_test` above that.
+- `PairwiseReport.p_value()` returns `None` when no pair was decided (all
+  ties, or no cases) instead of 1.0, matching `ReportDiff.mcnemar_p`. Code
+  that compares the result with a number must handle `None`.
+
+### `bootstrap_interval` docstring no longer recommends it for small n
+
+- Correction: the docstring said the bootstrap interval is "preferred over
+  Wilson for continuous scores or when N < 30". The percentile bootstrap is
+  too narrow with few cases: when every score is the same it returns a
+  zero-width interval, so five passing 0/1 scores give (1.0, 1.0) where
+  `wilson_interval(5, 5)` gives about (0.57, 1.0). With a true pass rate of
+  0.9 that happens in 59% of runs at n = 5 and 35% at n = 10. The docstring
+  now says to use it for continuous scores with a few dozen cases or more,
+  and `wilson_interval` for pass/fail scores. The function is unchanged.
+
+### Wilson interval bounds at 0 and n passes are exact
+
+- For some n, `wilson_interval(0, n)` returned a lower bound slightly above
+  0 (2.8e-17 for n = 5), and `wilson_interval(n, n)` an upper bound of
+  0.9999999999999999, so the interval did not contain the observed rate. The
+  closed form gives exactly 0 and 1; floating point missed by about 1e-16.
+  Those two bounds are now exactly 0.0 and 1.0. Printed rates do not change
+  at any shown precision. `pass_rate_ci()` and the pass^k interval use this
+  function and get the same fix.
+
+### `verbose=False` no longer prints "report saved" lines
+
+- `suite.run(..., save_json=..., save_html=..., save_junit_xml=...,
+  verbose=False)` still printed one "saved" line per file, so the README
+  quickstart printed two lines its documented output does not show. With
+  `verbose=False` those lines are now silent; the files are still written.
+  Paths set by `multivon-eval run --json/--html` are still announced.
 
 ### Correction: power helper docstring examples were about half the true values
 
@@ -23,11 +72,13 @@ All notable changes to `multivon-eval`. The format follows [Keep a Changelog](ht
   It used to clamp the target pass rate to 1.0 while still dividing by
   `delta` squared, so `runs_needed(delta=0.35, baseline=0.9)` returned 6.
 
-### PyPI summary
+### `benjamini_hochberg` docstring example corrected
 
-- The one-line package summary shown on PyPI now says what the library
-  does: confidence intervals, judge calibration and significance-tested
-  comparisons, run locally.
+- Correction: the docstring said `[0.001, 0.040, 0.030, 0.200, 0.800]`
+  adjusts to `[0.005, 0.100, 0.075, 0.250, 0.800]`. The function returns
+  `[0.005, 1/15, 1/15, 0.25, 0.8]` (1/15 is about 0.0667), the same as
+  `scipy.stats.false_discovery_control`. The docstring now shows these
+  values rounded to three places. The code did not change.
 
 ### Generated non-Latin cases were all dropped as duplicates
 

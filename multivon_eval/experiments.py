@@ -283,7 +283,11 @@ def wilson_interval(pass_count: int, n: int, confidence: float = 0.95) -> tuple[
     denom = 1 + z2 / n
     center = (p_hat + z2 / (2 * n)) / denom
     margin = (z * math.sqrt(p_hat * (1 - p_hat) / n + z2 / (4 * n * n))) / denom
-    return (max(0.0, center - margin), min(1.0, center + margin))
+    # At k = 0 centre and margin are equal in exact arithmetic (and at k = n
+    # they sum to 1); floating point misses by ~1e-16, so pin the exact bound.
+    lower = 0.0 if pass_count <= 0 else max(0.0, center - margin)
+    upper = 1.0 if pass_count >= n else min(1.0, center + margin)
+    return (lower, upper)
 
 
 def runs_needed(
@@ -408,8 +412,12 @@ def bootstrap_interval(
     """
     Bootstrap confidence interval for the mean of a list of scores.
 
-    Preferred over Wilson for continuous scores or when N < 30.
-    Uses the percentile method.
+    Percentile method. Use it for continuous scores with a few dozen cases or
+    more. With few cases it is too narrow: when every score is the same the
+    interval has zero width, so five passing 0/1 scores give (1.0, 1.0) while
+    wilson_interval(5, 5) gives about (0.57, 1.0). If the true pass rate is
+    0.9, that happens in 0.9**n of runs: 59% at n = 5, 35% at n = 10. For 0/1
+    pass/fail scores use wilson_interval instead.
 
     Args:
         scores:     List of float scores (0.0–1.0).
@@ -461,7 +469,7 @@ def benjamini_hochberg(p_values: list[float], alpha: float = 0.05) -> list[float
     Example:
         raw = [0.001, 0.040, 0.030, 0.200, 0.800]
         adj = benjamini_hochberg(raw)
-        # adj ≈ [0.005, 0.100, 0.075, 0.250, 0.800]
+        # adj ≈ [0.005, 0.067, 0.067, 0.250, 0.800]
     """
     n = len(p_values)
     if n == 0:

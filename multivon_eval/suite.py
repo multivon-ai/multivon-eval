@@ -560,16 +560,21 @@ class EvalSuite:
         # via the save_* kwargs. Both run BEFORE the fail_threshold gate
         # so a failing eval still leaves a JSON for `multivon-eval view`
         # / `compare` — the moments users need the artifact MOST.
+        # verbose=False silences paths the caller passed in; paths injected
+        # by the CLI are still announced, since its user wrote no run() call.
         import os as _os
         if html_path := (save_html or _os.environ.get("MULTIVON_HTML_OUTPUT")):
             report.save_html(html_path)
-            print(f"  HTML report saved → {html_path}")
+            if verbose or not save_html:
+                print(f"  HTML report saved → {html_path}")
         if json_path := (save_json or _os.environ.get("MULTIVON_JSON_OUTPUT")):
             report.save_json(json_path)
-            print(f"  JSON report saved → {json_path}")
+            if verbose or not save_json:
+                print(f"  JSON report saved → {json_path}")
         if save_junit_xml:
             report.save_junit_xml(save_junit_xml)
-            print(f"  JUnit XML saved → {save_junit_xml}")
+            if verbose:
+                print(f"  JUnit XML saved → {save_junit_xml}")
 
         _enforce_fail_threshold(report, fail_threshold, max_error_rate)
 
