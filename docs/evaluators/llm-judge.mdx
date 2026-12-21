@@ -89,8 +89,9 @@ Anthropic judges (text and vision) send no sampling parameters, whatever
 default, and the `anthropic` SDK from 2.0.0 uses API version 2026-10-21, which
 rejects `temperature` on every model. Anthropic judges therefore sample with the
 provider default, and the same case can get a different verdict on another run.
-Measure that variation rather than assume it away: use `reliability_sample`, repeated
-runs with `stability_score`, and the judge validation in `review_calibration`. The
+Measure that variation rather than assume it away: use `reliability_sample` and the
+judge validation in `review_calibration`; repeated runs with `stability_score` measure
+judge variation only when the target outputs are fixed and the judge cache is off. The
 resolved configuration and the suite lockfile record the configured temperature, not
 the effective sampling. The OpenAI and Google paths forward `temperature` where the
 model accepts it; temperature zero does not guarantee identical outputs on any

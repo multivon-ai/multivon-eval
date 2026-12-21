@@ -108,7 +108,7 @@ def test_unknown_sdk_version_never_sends_temperature():
 
 
 def test_two_digit_versions_count_as_new_models():
-    for model in ("claude-sonnet-4-10", "claude-opus-4-10", "claude-opus-10", "claude-haiku-12-1", "claude-sonnet-5-5-20261001", "claude-opus-4-7-20251101"):
+    for model in ("claude-sonnet-4-10", "claude-opus-4-10", "claude-opus-10", "claude-haiku-12-1", "claude-sonnet-5-5-20261001", "claude-opus-4-7-20251101", "claude-opus-4-7@20251101"):
         assert compat.accepts_temperature(model, major=1) is False
 
 
@@ -229,3 +229,28 @@ def test_vision_cut_off_reply_is_an_error(monkeypatch):
     monkeypatch.setattr(vision, "sdk_http_client", lambda *a, **k: None)
     with pytest.raises(JudgeUnavailable, match="max_tokens"):
         vision._anthropic_call("read", [], JudgeConfig(provider="anthropic", model="claude-opus-5-5"), 20)
+
+
+def test_vertex_style_dated_ids():
+    assert compat.accepts_temperature("claude-opus-4-7@20251101", major=1) is False
+    assert compat.accepts_temperature("claude-sonnet-4@20250514", major=1) is True
+
+
+@pytest.mark.parametrize("asynchronous", [False, True])
+def test_judge_refusal_with_no_text_raises_naming_the_stop_reason(monkeypatch, asynchronous):
+    import asyncio
+
+    import anthropic
+
+    refusal = _resp([], stop="refusal")
+
+    class _Async:
+        async def create(self, **kw):
+            return refusal
+
+    monkeypatch.setattr(anthropic, "Anthropic", lambda **kw: SimpleNamespace(messages=_FakeMessages(refusal)))
+    monkeypatch.setattr(anthropic, "AsyncAnthropic", lambda **kw: SimpleNamespace(messages=_Async()))
+    monkeypatch.setattr(judge, "sdk_http_client", lambda *a, **k: None)
+    cfg = JudgeConfig(provider="anthropic", model="claude-opus-5-5", max_tokens=64)
+    with pytest.raises(JudgeUnavailable, match="stop_reason=refusal"):
+        asyncio.run(judge._async_anthropic_call("x", cfg)) if asynchronous else judge._sync_anthropic_call("x", cfg)

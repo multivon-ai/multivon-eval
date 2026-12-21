@@ -16,11 +16,11 @@ import re
 from functools import lru_cache
 from typing import Any
 
-# Claude 4.7+ (and 5+, two-digit versions included). The version must end at "-" or the end of the id,
-# so a dated id such as claude-sonnet-4-20250514 (Sonnet 4, which accepts temperature) does not match.
+# Claude 4.7+ (and 5+, two-digit versions included). The version must end at "-", "@" (Vertex ids) or the
+# end of the id, so a dated id such as claude-sonnet-4-20250514 (Sonnet 4, which accepts temperature) does not match.
 _NO_SAMPLING = re.compile(
     r"^claude-(fable|mythos)"
-    r"|^claude-(opus|sonnet|haiku)-(?:(?:[5-9]|[1-9]\d)(?:-\d{1,2})?|4-(?:[7-9]|[1-9]\d))(?=-|$)"
+    r"|^claude-(opus|sonnet|haiku)-(?:(?:[5-9]|[1-9]\d)(?:-\d{1,2})?|4-(?:[7-9]|[1-9]\d))(?=-|@|$)"
 )
 
 
@@ -78,3 +78,19 @@ def response_text(response: Any) -> str:
 def cut_off_without_text(response: Any) -> bool:
     """True when the token budget ran out before any reply text was written."""
     return getattr(response, "stop_reason", None) == "max_tokens" and not response_text(response).strip()
+
+
+def require_text(response: Any, *, model: str = "", max_tokens: int | None = None) -> str:
+    """Judge reply text; a reply with no text is an error naming why, never an empty verdict."""
+    text = response_text(response)
+    if text.strip():
+        return text
+    from .exceptions import JudgeUnavailable
+
+    stop = getattr(response, "stop_reason", None) or "unknown"
+    hint = ""
+    if stop == "max_tokens":
+        hint = " at max_tokens=%s before any text (thinking used the budget); raise the token budget" % max_tokens
+    elif stop == "refusal":
+        hint = "; the model declined the request"
+    raise JudgeUnavailable("the judge reply had no text (stop_reason=%s)%s" % (stop, hint), provider="anthropic", model=model)

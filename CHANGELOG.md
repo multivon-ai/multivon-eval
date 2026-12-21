@@ -17,16 +17,17 @@ All notable changes to `multivon-eval`. The format follows [Keep a Changelog](ht
   say how to measure that. Found by the 2026-12-20 pdfhell model-refresh pilot:
   every `claude-sonnet-5-5` call errored, and pdfhell reported an API error rate
   of 1.0 rather than a score.
-- Anthropic replies are read from their `text` blocks. Code that read
-  `content[0]` would have returned a thinking block once a model thinks before
-  answering. A judge reply cut off by `max_tokens` before any text is now a judge
-  error that names the cause, not an empty verdict.
-- The Anthropic model adapter, case generation, `discover` and `doctor` use the
-  same rules: `temperature` only where the API still accepts it (an older model on
-  SDK 0.x or 1.x; on 1.x it travels in `extra_body`, because 1.x has no keyword
-  for it), never when the SDK version cannot be read, and the reply from its text
-  blocks. The vision judge, like the text judge, raises on a reply cut off before
-  any text.
+- Anthropic replies are read from their `text` blocks. The old code read
+  `content[0].text`, which raised when a model thought before answering, so such
+  calls failed as judge errors. A judge reply with no text (cut off by
+  `max_tokens`, a refusal, or any other stop reason) is now a judge error that
+  names the stop reason, not an empty verdict, in the text and vision judges, case
+  generation and `discover`.
+- The Anthropic model adapter, case generation and `discover` send `temperature`
+  only where the API still accepts it (an older model on SDK 0.x or 1.x; on 1.x it
+  travels in `extra_body`, because 1.x has no keyword for it), and never when the
+  SDK version cannot be read. They and `doctor` read replies from their text
+  blocks; `doctor` sends no `temperature` and now allows 64 tokens.
 
 ### Pairwise reports named a winner without significant evidence
 

@@ -295,17 +295,10 @@ def _sync_anthropic_call(prompt: str, config: JudgeConfig) -> str:
 
 
 def _anthropic_reply(response: Any, config: JudgeConfig) -> str:
-    """Judge text from an Anthropic response; an error, not an empty verdict, when the budget ran out."""
-    from ._anthropic_compat import cut_off_without_text, response_text
+    """Judge text from an Anthropic response; a reply with no text is a judge error naming the stop reason."""
+    from ._anthropic_compat import require_text
 
-    if cut_off_without_text(response):
-        raise JudgeUnavailable(
-            f"the judge reply was cut off at max_tokens={config.max_tokens} before any text "
-            "(thinking used the budget); raise JudgeConfig.max_tokens",
-            provider="anthropic",
-            model=config.model,
-        )
-    return response_text(response)
+    return require_text(response, model=config.model, max_tokens=config.max_tokens)
 
 
 def _openai_client_kwargs(config: JudgeConfig) -> dict:

@@ -1609,8 +1609,7 @@ def _call_judge(judge_cfg: JudgeConfig, system: str, user: str) -> str:
         import anthropic
         client = anthropic.Anthropic()
         # Claude 4.7+ models and the anthropic SDK 2.x reject temperature; see _anthropic_compat.
-        from ._anthropic_compat import cut_off_without_text, response_text, temperature_kwargs
-        from .exceptions import JudgeUnavailable
+        from ._anthropic_compat import require_text, temperature_kwargs
 
         kwargs: dict = dict(
             model=judge_cfg.model,
@@ -1620,13 +1619,7 @@ def _call_judge(judge_cfg: JudgeConfig, system: str, user: str) -> str:
         )
         kwargs.update(temperature_kwargs(judge_cfg.model or "", 0.2))
         resp = client.messages.create(**kwargs)
-        if cut_off_without_text(resp):
-            raise JudgeUnavailable(
-                "the reply was cut off at max_tokens before any text (thinking used the budget)",
-                provider="anthropic",
-                model=judge_cfg.model,
-            )
-        return response_text(resp)
+        return require_text(resp, model=judge_cfg.model)
 
     if judge_cfg.provider == "openai":
         import openai
