@@ -4,6 +4,22 @@ All notable changes to `multivon-eval`. The format follows [Keep a Changelog](ht
 
 ## [Unreleased]
 
+### `bayesian_interval` above n = 100 uses exact Beta quantiles
+
+- Correction: for n > 100, `bayesian_interval` used a normal approximation
+  to the Beta(k + 1, n - k + 1) posterior. Near 0 and 1 that interval was
+  too narrow and was cut off at the bound: 0 passes out of 101 gave
+  (0.0, 0.0286) where the exact 95% interval is (0.0002, 0.0355), and
+  101 of 101 gave (0.9714, 1.0) instead of (0.9645, 0.9998). It now computes
+  the exact quantiles with a continued-fraction incomplete beta function and
+  bisection (new `multivon_eval/beta_quantile.py`, no new dependency). For
+  pass rates between 10% and 90% and n from 101 to 1000, bounds move by up to
+  0.0077 (10 of 101: (0.0474, 0.1662) became (0.0551, 0.1729)); at 50 of 101
+  the lower bound moves from 0.3991 to 0.3993. The n <= 100 path (seeded
+  Monte Carlo) is unchanged.
+  Checked against closed forms at 0 and n passes and against SciPy 1.17.1 in
+  `tests/test_stats_invariants.py`.
+
 ### Pairwise reports named a winner without significant evidence
 
 - Correction: `PairwiseReport` (returned by `suite.run_pairwise()`) printed
