@@ -13,31 +13,52 @@ Two things changed under the library in late 2026:
 from __future__ import annotations
 
 import re
+from functools import lru_cache
 from typing import Any
 
-_NO_SAMPLING = re.compile(r"^claude-(fable|mythos)|^claude-(opus|sonnet|haiku)-(4-[7-9]|[5-9])")
+_NO_SAMPLING = re.compile(r"^claude-(fable|mythos)|^claude-(opus|sonnet|haiku)-(4-([7-9]|\d{2})|[5-9]|\d{2})")
 
 
-def sdk_major() -> int:
-    """Major version of the installed ``anthropic`` SDK (0 if unknown)."""
+@lru_cache(maxsize=1)
+def sdk_major() -> int | None:
+    """Major version of the installed ``anthropic`` SDK, or None if it cannot be read."""
     try:
         from importlib.metadata import version
 
         return int(version("anthropic").split(".")[0])
     except Exception:
-        return 0
+        pass
+    try:
+        import anthropic
+
+        return int(str(anthropic.__version__).split(".")[0])
+    except Exception:
+        return None
 
 
-def accepts_temperature(model: str, *, major: int | None = None) -> bool:
+def accepts_temperature(model: str, *, major: int | None = -1) -> bool:
     """Whether a request for ``model`` may carry ``temperature`` at all.
 
-    False on SDK 2.x (API 2026-10-21 rejects it everywhere) and for models
-    that accept only the default. ``major`` overrides the installed SDK
-    version, for tests.
+    False on SDK 2.x (API 2026-10-21 rejects it everywhere), when the SDK
+    version cannot be read (sending it is never safe then), and for models
+    that accept only the default. ``major`` overrides the installed version.
     """
-    if (sdk_major() if major is None else major) >= 2:
+    m = sdk_major() if major == -1 else major
+    if m is None or m >= 2:
         return False
     return not _NO_SAMPLING.match((model or "").lower())
+
+
+def temperature_kwargs(model: str, value: float, *, major: int | None = -1) -> dict[str, Any]:
+    """Keyword arguments that carry ``temperature`` the way the installed SDK accepts it.
+
+    SDK 0.x takes ``temperature=`` directly; 1.x dropped the keyword, so the
+    value travels in ``extra_body``; 2.x and unknown versions get nothing.
+    """
+    m = sdk_major() if major == -1 else major
+    if not accepts_temperature(model, major=m):
+        return {}
+    return {"temperature": value} if m == 0 else {"extra_body": {"temperature": value}}
 
 
 def response_text(response: Any) -> str:

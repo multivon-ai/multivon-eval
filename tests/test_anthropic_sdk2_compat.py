@@ -87,3 +87,78 @@ def test_adapter_returns_text_after_thinking(monkeypatch):
     messages = _FakeMessages(_resp([{"type": "thinking", "thinking": ""}, {"type": "text", "text": "the answer"}]))
     a = AnthropicAdapter(model="claude-opus-5-5", client=SimpleNamespace(messages=messages))
     assert a("question") == "the answer"
+
+
+# --- review round 1 (PR #40): how temperature travels per SDK major, unknown versions, vision cut-off
+
+
+@pytest.mark.parametrize("major,expected", [
+    (0, {"temperature": 0.3}),
+    (1, {"extra_body": {"temperature": 0.3}}),
+    (2, {}),
+    (None, {}),
+])
+def test_temperature_kwargs_by_sdk_major(major, expected):
+    assert compat.temperature_kwargs("claude-haiku-4-5", 0.3, major=major) == expected
+
+
+def test_unknown_sdk_version_never_sends_temperature():
+    assert compat.accepts_temperature("claude-haiku-4-5", major=None) is False
+
+
+def test_two_digit_versions_count_as_new_models():
+    for model in ("claude-sonnet-4-10", "claude-opus-10", "claude-haiku-12-1"):
+        assert compat.accepts_temperature(model, major=1) is False
+
+
+class _StrictSdk1Messages:
+    """Like the real anthropic 1.x: no ``temperature`` keyword, but ``extra_body`` is fine."""
+
+    def __init__(self):
+        self.kwargs = None
+
+    def create(self, *, model, max_tokens, messages, system=None, extra_body=None):
+        self.kwargs = {"model": model, "max_tokens": max_tokens, "extra_body": extra_body}
+        return _resp([{"type": "text", "text": "ok"}])
+
+
+def test_adapter_on_sdk_1_puts_temperature_in_extra_body_not_a_keyword(monkeypatch):
+    monkeypatch.setattr(compat, "sdk_major", lambda: 1)
+    messages = _StrictSdk1Messages()
+    a = AnthropicAdapter(model="claude-haiku-4-5", client=SimpleNamespace(messages=messages), temperature=0.3)
+    assert a("hi") == "ok"
+    assert messages.kwargs["extra_body"] == {"temperature": 0.3}
+
+
+def test_case_generation_on_sdk_1_does_not_pass_a_temperature_keyword(monkeypatch):
+    import anthropic
+    from multivon_eval import auto
+
+    monkeypatch.setattr(compat, "sdk_major", lambda: 1)
+    messages = _StrictSdk1Messages()
+    monkeypatch.setattr(anthropic, "Anthropic", lambda **kw: SimpleNamespace(messages=messages))
+    src = open(auto.__file__, encoding="utf-8").read()
+    assert "temperature_kwargs(judge_cfg.model" in src  # the generation path uses the shared helper
+    kw = compat.temperature_kwargs("claude-haiku-4-5", 0.7)
+    messages.create(model="claude-haiku-4-5", max_tokens=10, messages=[], **kw)  # would raise TypeError with a bare keyword
+    assert messages.kwargs["extra_body"] == {"temperature": 0.7}
+
+
+def test_vision_cut_off_reply_is_an_error(monkeypatch):
+    import anthropic
+    from multivon_eval import vision
+
+    class _Client:
+        def __init__(self, **kw):
+            self.messages = _FakeMessages(_resp([{"type": "thinking", "thinking": ""}], stop="max_tokens"))
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+    monkeypatch.setattr(anthropic, "Anthropic", _Client)
+    monkeypatch.setattr(vision, "sdk_http_client", lambda *a, **k: None)
+    with pytest.raises(JudgeUnavailable, match="max_tokens"):
+        vision._anthropic_call("read", [], JudgeConfig(provider="anthropic", model="claude-opus-5-5"), 20)

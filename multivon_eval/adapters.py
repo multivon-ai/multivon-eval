@@ -385,8 +385,13 @@ class AnthropicAdapter(ModelAdapter):
             max_tokens=self._max_tokens,
             **self._extra,
         )
-        if self._supports_temperature():
-            kwargs["extra_body"] = {**kwargs.get("extra_body", {}), "temperature": self._temperature}
+        from ._anthropic_compat import temperature_kwargs
+
+        t = temperature_kwargs(self.model, self._temperature)
+        if "extra_body" in t:
+            kwargs["extra_body"] = {**kwargs.get("extra_body", {}), **t["extra_body"]}
+        elif t:
+            kwargs.update(t)
         if system:
             kwargs["system"] = system
         return kwargs

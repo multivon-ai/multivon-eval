@@ -1609,17 +1609,15 @@ def _call_judge(judge_cfg: JudgeConfig, system: str, user: str) -> str:
         import anthropic
         client = anthropic.Anthropic()
         # Claude 4.7+ models and the anthropic SDK 2.x reject temperature; see _anthropic_compat.
-        from ._anthropic_compat import accepts_temperature, response_text
+        from ._anthropic_compat import response_text, temperature_kwargs
 
-        omit_temp = not accepts_temperature(judge_cfg.model or "")
         kwargs: dict = dict(
             model=judge_cfg.model,
             max_tokens=2048,
             system=system,
             messages=[{"role": "user", "content": user}],
         )
-        if not omit_temp:
-            kwargs["temperature"] = 0.2
+        kwargs.update(temperature_kwargs(judge_cfg.model or "", 0.2))
         resp = client.messages.create(**kwargs)
         return response_text(resp)
 

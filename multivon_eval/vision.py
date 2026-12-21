@@ -222,7 +222,16 @@ def _anthropic_call(prompt: str, sources: list[str], judge: Any, max_tokens: int
 
     with anthropic.Anthropic(http_client=sdk_http_client(anthropic), **_client_kwargs(judge)) as client:
         msg = client.messages.create(**kwargs)
-    return "".join(b.text for b in msg.content if getattr(b, "type", "") == "text")
+    from ._anthropic_compat import cut_off_without_text, response_text
+
+    if cut_off_without_text(msg):
+        raise JudgeUnavailable(
+            f"the judge reply was cut off at max_tokens={max_tokens} before any text "
+            "(thinking used the budget); raise the token budget",
+            provider="anthropic",
+            model=judge.model,
+        )
+    return response_text(msg)
 
 
 @observe_provider("openai", "judge")

@@ -671,9 +671,9 @@ def _call_judge_raw(judge_cfg: JudgeConfig, prompt: str) -> str:
                 "Anthropic SDK not installed. Install with: pip install anthropic"
             ) from e
         client = anthropic.Anthropic()
-        from ._anthropic_compat import accepts_temperature, response_text
+        from ._anthropic_compat import response_text, temperature_kwargs
 
-        kw_t = {"temperature": judge_cfg.temperature or 0.7} if accepts_temperature(judge_cfg.model) else {}  # higher temp for diversity where allowed
+        kw_t = temperature_kwargs(judge_cfg.model, judge_cfg.temperature or 0.7)  # higher temp for diversity where allowed
         resp = client.messages.create(
             model=judge_cfg.model,
             max_tokens=4000,

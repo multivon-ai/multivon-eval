@@ -1830,7 +1830,7 @@ def _ping_anthropic() -> str:
     client = anthropic.Anthropic()
     resp = client.messages.create(
         model="claude-haiku-4-5-20251001",
-        max_tokens=4,
+        max_tokens=64,
         messages=[{"role": "user", "content": "Reply with the single word: ok"}],
     )
     from ._anthropic_compat import response_text

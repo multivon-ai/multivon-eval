@@ -23,7 +23,10 @@ All notable changes to `multivon-eval`. The format follows [Keep a Changelog](ht
   error that names the cause, not an empty verdict.
 - The Anthropic model adapter, case generation, `discover` and `doctor` use the
   same rules: `temperature` only where the API still accepts it (an older model on
-  SDK 1.x), and the reply from its text blocks.
+  SDK 0.x or 1.x; on 1.x it travels in `extra_body`, because 1.x has no keyword
+  for it), never when the SDK version cannot be read, and the reply from its text
+  blocks. The vision judge, like the text judge, raises on a reply cut off before
+  any text.
 
 ### Pairwise reports named a winner without significant evidence
 
