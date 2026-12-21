@@ -16,7 +16,12 @@ import re
 from functools import lru_cache
 from typing import Any
 
-_NO_SAMPLING = re.compile(r"^claude-(fable|mythos)|^claude-(opus|sonnet|haiku)-(4-([7-9]|\d{2})|[5-9]|\d{2})")
+# Claude 4.7+ (and 5+, two-digit versions included). The version must end at "-" or the end of the id,
+# so a dated id such as claude-sonnet-4-20250514 (Sonnet 4, which accepts temperature) does not match.
+_NO_SAMPLING = re.compile(
+    r"^claude-(fable|mythos)"
+    r"|^claude-(opus|sonnet|haiku)-(?:(?:[5-9]|[1-9]\d)(?:-\d{1,2})?|4-(?:[7-9]|[1-9]\d))(?=-|$)"
+)
 
 
 @lru_cache(maxsize=1)

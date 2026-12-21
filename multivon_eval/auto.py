@@ -671,7 +671,8 @@ def _call_judge_raw(judge_cfg: JudgeConfig, prompt: str) -> str:
                 "Anthropic SDK not installed. Install with: pip install anthropic"
             ) from e
         client = anthropic.Anthropic()
-        from ._anthropic_compat import response_text, temperature_kwargs
+        from ._anthropic_compat import cut_off_without_text, response_text, temperature_kwargs
+        from .exceptions import JudgeUnavailable
 
         kw_t = temperature_kwargs(judge_cfg.model, judge_cfg.temperature or 0.7)  # higher temp for diversity where allowed
         resp = client.messages.create(
@@ -680,6 +681,12 @@ def _call_judge_raw(judge_cfg: JudgeConfig, prompt: str) -> str:
             messages=[{"role": "user", "content": prompt}],
             **kw_t,
         )
+        if cut_off_without_text(resp):
+            raise JudgeUnavailable(
+                "the reply was cut off at max_tokens before any text (thinking used the budget)",
+                provider="anthropic",
+                model=judge_cfg.model,
+            )
         return response_text(resp)
 
     elif judge_cfg.provider == "openai":
