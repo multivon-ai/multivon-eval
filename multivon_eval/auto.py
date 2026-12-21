@@ -680,7 +680,7 @@ def _call_judge_raw(judge_cfg: JudgeConfig, prompt: str) -> str:
             messages=[{"role": "user", "content": prompt}],
             **kw_t,
         )
-        return require_text(resp, model=judge_cfg.model)
+        return require_text(resp, model=judge_cfg.model, max_tokens=4000)
 
     elif judge_cfg.provider == "openai":
         try:

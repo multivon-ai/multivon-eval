@@ -93,8 +93,8 @@ Measure that variation rather than assume it away: use `reliability_sample` and 
 judge validation in `review_calibration`; repeated runs with `stability_score` measure
 judge variation only when the target outputs are fixed and the judge cache is off. The
 resolved configuration and the suite lockfile record the configured temperature, not
-the effective sampling. The OpenAI and Google paths forward `temperature` where the
-model accepts it; temperature zero does not guarantee identical outputs on any
+the effective sampling. The OpenAI (and Ollama, through it), Google and LiteLLM paths forward
+`temperature` where the model accepts it; temperature zero does not guarantee identical outputs on any
 provider. `timeout` is forwarded to supported clients.
 </Warning>
 

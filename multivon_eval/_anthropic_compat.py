@@ -90,7 +90,8 @@ def require_text(response: Any, *, model: str = "", max_tokens: int | None = Non
     stop = getattr(response, "stop_reason", None) or "unknown"
     hint = ""
     if stop == "max_tokens":
-        hint = " at max_tokens=%s before any text (thinking used the budget); raise the token budget" % max_tokens
+        budget = " at max_tokens=%s" % max_tokens if max_tokens is not None else ""
+        hint = "%s before any text (thinking used the budget); raise the token budget" % budget
     elif stop == "refusal":
         hint = "; the model declined the request"
     raise JudgeUnavailable("the judge reply had no text (stop_reason=%s)%s" % (stop, hint), provider="anthropic", model=model)

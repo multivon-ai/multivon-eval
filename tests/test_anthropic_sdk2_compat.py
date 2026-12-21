@@ -164,8 +164,15 @@ def test_case_generation_and_discover_raise_on_a_cut_off_reply(monkeypatch, call
     monkeypatch.setattr(compat, "sdk_major", lambda: 2)
     _patch_client(monkeypatch, _FakeMessages(_resp([{"type": "thinking", "thinking": ""}], stop="max_tokens")))
     cfg = JudgeConfig(provider="anthropic", model="claude-opus-5-5")
-    with pytest.raises(JudgeUnavailable, match="max_tokens"):
+    with pytest.raises(JudgeUnavailable) as err:
         auto._call_judge_raw(cfg, "prompt") if call == "auto" else discover._call_judge(cfg, "s", "u")
+    assert "max_tokens=%d before any text" % (4000 if call == "auto" else 2048) in str(err.value)
+
+
+def test_require_text_omits_the_budget_when_unknown():
+    with pytest.raises(JudgeUnavailable) as err:
+        compat.require_text(_resp([], stop="max_tokens"))
+    assert "None" not in str(err.value) and "before any text" in str(err.value)
 
 
 def test_async_judge_sends_no_temperature_and_reads_text_after_thinking(monkeypatch):

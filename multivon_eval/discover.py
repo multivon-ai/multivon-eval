@@ -1619,7 +1619,7 @@ def _call_judge(judge_cfg: JudgeConfig, system: str, user: str) -> str:
         )
         kwargs.update(temperature_kwargs(judge_cfg.model or "", 0.2))
         resp = client.messages.create(**kwargs)
-        return require_text(resp, model=judge_cfg.model)
+        return require_text(resp, model=judge_cfg.model, max_tokens=2048)
 
     if judge_cfg.provider == "openai":
         import openai
