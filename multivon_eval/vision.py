@@ -212,21 +212,13 @@ def _anthropic_call(prompt: str, sources: list[str], judge: Any, max_tokens: int
             content.append({"type": "image", "source": {"type": "url", "url": src}})
     content.append({"type": "text", "text": prompt})
 
-    # Anthropic's reasoning-tier models (claude-opus-4-7 and the
-    # claude-opus-5+ family) deprecated the ``temperature`` parameter —
-    # they reject the request with a 400 if it's present. Detect those
-    # by name and omit the field; the model uses its own default.
-    model_lc = (judge.model or "").lower()
-    reasoning_tier = model_lc.startswith("claude-opus-4-7") or model_lc.startswith("claude-opus-5")
+    # Anthropic judges send no sampling parameters: Claude 4.7+ models accept only the
+    # default, and the anthropic SDK 2.x (API 2026-10-21) rejects temperature on every model.
     kwargs: dict = {
         "model": judge.model,
         "max_tokens": max_tokens,
         "messages": [{"role": "user", "content": content}],
     }
-    if not reasoning_tier:
-        # SDK 1.x dropped the temperature keyword; judge.py's text path keeps
-        # the requested value on the wire through the same migration path.
-        kwargs["extra_body"] = {"temperature": getattr(judge, "temperature", 0.0)}
 
     with anthropic.Anthropic(http_client=sdk_http_client(anthropic), **_client_kwargs(judge)) as client:
         msg = client.messages.create(**kwargs)

@@ -4,6 +4,27 @@ All notable changes to `multivon-eval`. The format follows [Keep a Changelog](ht
 
 ## [Unreleased]
 
+### Anthropic judges failed on the current `anthropic` SDK
+
+- Correction: since the `anthropic` SDK 2.0.0 (2026-10-21), every Anthropic
+  judge call failed with `400 temperature: Extra inputs are not permitted`, on
+  every Claude model, old and new: SDK 2.x sends API version 2026-10-21, which
+  rejects `temperature` everywhere, and Claude 4.7 and later models accept only
+  the default on any version. `multivon-eval` requires `anthropic>=0.40.0`, so a
+  fresh install got SDK 2.x and an LLM judge that could not run. Anthropic judges
+  (text and vision) now send no sampling parameters and sample with the provider
+  default, so a case can get a different verdict on another run; the judge docs
+  say how to measure that. Found by the 2026-12-20 pdfhell model-refresh pilot:
+  every `claude-sonnet-5-5` call errored, and pdfhell reported an API error rate
+  of 1.0 rather than a score.
+- Anthropic replies are read from their `text` blocks. Code that read
+  `content[0]` would have returned a thinking block once a model thinks before
+  answering. A judge reply cut off by `max_tokens` before any text is now a judge
+  error that names the cause, not an empty verdict.
+- The Anthropic model adapter, case generation, `discover` and `doctor` use the
+  same rules: `temperature` only where the API still accepts it (an older model on
+  SDK 1.x), and the reply from its text blocks.
+
 ### Pairwise reports named a winner without significant evidence
 
 - Correction: `PairwiseReport` (returned by `suite.run_pairwise()`) printed

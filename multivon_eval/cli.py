@@ -1833,7 +1833,9 @@ def _ping_anthropic() -> str:
         max_tokens=4,
         messages=[{"role": "user", "content": "Reply with the single word: ok"}],
     )
-    text = resp.content[0].text if resp.content else ""
+    from ._anthropic_compat import response_text
+
+    text = response_text(resp)
     return f"Claude Haiku reachable; got {text!r}"
 
 

@@ -67,7 +67,11 @@ def test_native_sdk_attempts_full_usage_and_temperature(provider, asynchronous, 
     sent = [e for e in evidence['events'] if e['kind'] == 'http_request']
     received = [e for e in evidence['events'] if e['kind'] == 'http_response']
     assert len(sent) == len(received) == 2
-    assert sent[0]['request']['body']['value']['temperature'] == 0.6
+    if provider == 'anthropic':
+        # Anthropic judges send no sampling parameters: the API rejects them (owner decision, 2026-12-20).
+        assert 'temperature' not in sent[0]['request']['body']['value']
+    else:
+        assert sent[0]['request']['body']['value']['temperature'] == 0.6
     assert sent[0]['request']['body']['value']['messages'][0]['content'] == 'Question?'
     assert sent[0]['request']['timeout']['read'] == 9
     assert received[0]['response']['usage'] is None
@@ -178,6 +182,10 @@ def test_vision_requests_retain_media_and_native_usage(provider, monkeypatch):
     response = next(e for e in evidence['events'] if e['kind'] == 'http_response')
     body = request['request']['body']['value']
     assert 'aW1hZ2UtZml4dHVyZQ==' in json.dumps(body)
-    assert body['temperature'] == 0.4 and body['max_tokens'] == 31
+    assert body['max_tokens'] == 31
+    if provider == 'anthropic':
+        assert 'temperature' not in body  # Anthropic judges send no sampling parameters (owner decision, 2026-12-20)
+    else:
+        assert body['temperature'] == 0.4
     assert request['role'] == 'judge' and request['request']['timeout']['read'] == 9
     assert response['response']['usage'] == reply(provider)['usage']

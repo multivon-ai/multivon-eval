@@ -186,7 +186,7 @@ def test_native_anthropic_sdk_http_roundtrip_and_auth_failure(monkeypatch, tmp_p
         assert image['type'] == 'image'
         assert base64.b64decode(image['source']['data']) == png
         assert image['source']['media_type'] == 'image/png'
-        assert request['temperature'] == 0.0
+        assert 'temperature' not in request  # Anthropic judges send no sampling parameters
     assert [r['max_tokens'] for r in requests] == [400, 20, 200]
 
 
