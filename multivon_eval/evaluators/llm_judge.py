@@ -15,6 +15,7 @@ Or per-evaluator:
 from __future__ import annotations
 import json
 import logging
+import math
 import re
 import warnings
 
@@ -618,6 +619,35 @@ class CustomRubric(Evaluator):
         return self._result(score, "\n".join(reasons))
 
 
+def _parse_score_reply(raw: str) -> tuple[float, str] | None:
+    """First JSON object in ``raw`` with a finite numeric ``score``, clamped
+    to [0, 1], plus its ``reason``. None when the reply has no usable score.
+
+    raw_decode rather than a lazy regex: a reason containing ``}`` must not
+    truncate the object. NaN is rejected because json accepts it and
+    ``max(0.0, min(1.0, nan))`` is 1.0.
+    """
+    decoder = json.JSONDecoder()
+    for brace in re.finditer(r"\{", raw):
+        try:
+            data, _ = decoder.raw_decode(raw, brace.start())
+        except ValueError:
+            continue
+        if not isinstance(data, dict) or "score" not in data:
+            continue
+        value = data["score"]
+        if isinstance(value, bool):
+            return None
+        try:
+            score = float(value)
+        except (TypeError, ValueError):
+            return None
+        if not math.isfinite(score):
+            return None
+        return max(0.0, min(1.0, score)), str(data.get("reason", ""))
+    return None
+
+
 class GEval(Evaluator):
     """
     G-Eval style evaluator: score by any custom criteria using a numeric rubric.
@@ -651,21 +681,29 @@ class GEval(Evaluator):
             f"Score from 0.0 to 1.0 and explain briefly.\n"
             f'Respond ONLY with JSON: {{"score": 0.85, "reason": "..."}}'
         )
+        # Same policy as _qag_eval: a reply with no usable score is UNKNOWN
+        # (excluded from the average), not a 0.0 vote; judge exceptions
+        # propagate so suite.run() routes them to an error status.
         scores, reasons = [], []
         for _ in range(self._runs):
-            try:
-                raw = make_judge_call(prompt, judge)
-                match = re.search(r'\{.*?\}', raw, re.DOTALL)
-                data = json.loads(match.group()) if match else {}
-                scores.append(max(0.0, min(1.0, float(data.get("score", 0.0)))))
-                reasons.append(data.get("reason", ""))
-            except JudgeUnavailable:
-                raise
-            except Exception as e:
-                scores.append(0.0)
-                reasons.append(f"Eval error: {e}")
-        score = sum(scores) / len(scores)
-        return self._result(score, reasons[0] if reasons else "")
+            parsed = _parse_score_reply(make_judge_call(prompt, judge))
+            if parsed is not None:
+                scores.append(parsed[0])
+                reasons.append(parsed[1])
+        unknown = self._runs - len(scores)
+        if not scores or unknown > self._runs / 2:
+            raise JudgeUnavailable(
+                f"judge reply had a usable score in only {len(scores)} of "
+                f"{self._runs} run(s) — insufficient coverage to score",
+                provider=judge.provider, model=judge.model,
+            )
+        reason = reasons[0]
+        if unknown:
+            reason += (
+                f"\n{unknown} of {self._runs} run(s) UNKNOWN (no usable score) "
+                f"— excluded from the average"
+            )
+        return self._result(sum(scores) / len(scores), reason)
 
 
 # ---------------------------------------------------------------------------
