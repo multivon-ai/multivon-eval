@@ -16,7 +16,7 @@ No hosted account is required.
 [Documentation](https://docs.multivon.ai/) · [Examples](examples/README.md) ·
 [Benchmarks](benchmarks/README.md) · [Changelog](CHANGELOG.md)
 
-**Current release: 0.20.1 (December 21, 2026).** Python 3.10+, Apache 2.0.
+**Current release: 0.20.1 (December 25, 2026).** Python 3.10+, Apache 2.0.
 [Migration notes](docs/guides/migration-0-19.mdx).
 
 ## Start in 30 seconds
@@ -261,7 +261,9 @@ as the verdict at p = 0.617 (the exact sign test now used gives 0.625), and
 `PairwiseReport.p_value()` returns `None` when no pair was decided, so code that
 formats or compares it must handle `None`. The
 Wilson lower bound at zero passes is now exactly 0, and the upper bound at all
-passes exactly 1. Distinct generated non-Latin cases are no longer dropped
+passes exactly 1. `bayesian_interval` above 100 cases now uses exact Beta
+quantiles instead of a normal approximation, which was too narrow near 0 and 1
+(0 of 101 gave an upper bound of 0.0286; the exact value is 0.0355). Distinct generated non-Latin cases are no longer dropped
 as duplicates. Five docstrings that gave wrong numbers or advice are corrected
 (`runs_needed`, `min_detectable_effect`, `benjamini_hochberg`,
 `bootstrap_interval`, `gate_hardness`), and `runs_needed` now rejects a target pass rate above 1.
