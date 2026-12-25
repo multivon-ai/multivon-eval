@@ -1696,6 +1696,7 @@ def cmd_doctor(args) -> int:
     What we check:
       - Python version (≥3.10 required; warns on 3.14 for missing wheels).
       - Anthropic / OpenAI / Google API keys present + reachable.
+      - A judge is reachable: a provider key, OPENAI_BASE_URL, or a pulled Ollama model.
       - multivon-eval version vs latest on PyPI (if reachable).
       - Optional deps: presidio_analyzer (PII NER), opentelemetry, datasets.
       - ~/.multivon writable for experiment history.
@@ -1756,6 +1757,10 @@ def cmd_doctor(args) -> int:
             except Exception as e:
                 add("ping", label, "ERROR", f"ping failed: {type(e).__name__}: {str(e)[:120]}")
 
+    from .local_judge import judge_status
+    judge_ok, judge_detail = judge_status()
+    add("judge", "Judge", judge_ok, judge_detail)
+
     # Optional deps
     for mod, label, why in (
         ("presidio_analyzer", "Presidio NER", "PII evaluator use_ner=True falls back to regex without it"),
@@ -1814,7 +1819,10 @@ def cmd_doctor(args) -> int:
                 con.print("  fix the ERROR rows above before running evaluations.")
             elif n_warn:
                 con.print(f"[yellow]⚠ {n_warn} WARN[/yellow] · [green]✓ {n_ok} OK[/green]")
-                con.print("  evaluations should work; some optional features unavailable.")
+                if judge_ok != "OK":
+                    con.print("  no judge reachable: judge-based evaluators will fail (see the Judge row).")
+                else:
+                    con.print("  evaluations can run; see the WARN rows for what is missing.")
             else:
                 con.print(f"[green]✓ all {n_ok} checks passed.[/green]")
         except ImportError:
