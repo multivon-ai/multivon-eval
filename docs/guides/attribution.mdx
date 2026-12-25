@@ -22,7 +22,8 @@ This is Phase 1 — **descriptive, not causal**. Output says "these N prompts
 changed between base and head"; it never says "this prompt change caused this
 regression." The hardened calibration spike of 2026-05-30 showed Haiku-based
 causal attribution failing catastrophically on mixed-cause regressions
-(14% HIGH-confidence-and-wrong rate). Causal attribution is gated on a
+(14% HIGH-confidence-and-wrong rate; n and interval were not recorded in
+this repo, so treat it as anecdotal). Causal attribution is gated on a
 future non-prompt-change sidecar signal — see the package docstring for
 the gate.
 </Note>
