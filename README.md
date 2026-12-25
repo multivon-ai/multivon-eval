@@ -259,7 +259,10 @@ Use `multivon-eval --help` for all commands.
 winner unless the sign test is significant; before, 3 wins to 1 printed model A
 as the verdict at p = 0.617 (the exact sign test now used gives 0.625), and
 `PairwiseReport.p_value()` returns `None` when no pair was decided, so code that
-formats or compares it must handle `None`. The
+formats or compares it must handle `None`. A pairwise judge call that fails
+is now counted in `PairwiseReport.errors` instead of as a tie, and a reply is
+read from its whole first line, not its first letter ("ANSWER: B" used to
+count for A). The
 Wilson lower bound at zero passes is now exactly 0, and the upper bound at all
 passes exactly 1. `bayesian_interval` above 100 cases now uses exact Beta
 quantiles instead of a normal approximation, which was too narrow near 0 and 1

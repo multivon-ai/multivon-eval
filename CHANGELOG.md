@@ -6,6 +6,26 @@ All notable changes to `multivon-eval`. The format follows [Keep a Changelog](ht
 
 ## [0.21.0] — 2026-12-26
 
+### Exact (Clopper-Pearson) interval with one-sided bounds
+
+- Added `clopper_pearson_interval(pass_count, n, confidence=0.95,
+  alternative="two-sided")`. `alternative="upper"` gives a one-sided upper
+  bound, the figure to report for a leak or attack success rate: 0 hits in
+  100 gives an upper bound of 0.0295 at 95%, where the two-sided interval
+  gives 0.0362. Coverage is at least the nominal level for every true rate.
+  Checked against closed forms at 0 and n hits, the binomial tail equations,
+  exact coverage by enumeration, and SciPy 1.15.3 `binomtest` in
+  `tests/test_exact_interval.py`. Uses the existing `beta_quantile`
+  module; no new dependency.
+- The interval assumes the n cases are independent trials with one common
+  rate. Cases built from the same attack template or prompt are correlated,
+  and then this interval is too narrow even though it is called exact.
+  Bounds that account for template clustering come in a later change.
+- Counts must be integers: a rate such as 0.05, or a bool, raises
+  `TypeError`. A confidence so close to 0 that `1 - confidence` rounds to
+  1.0 raises `ValueError`. Confidence levels next to 1 (such as
+  `1 - 2**-53`) return the correct upper bound instead of 1.0.
+
 ### `bayesian_interval` above n = 100 uses exact Beta quantiles
 
 - Correction: for n > 100, `bayesian_interval` used a normal approximation
@@ -105,42 +125,6 @@ All notable changes to `multivon-eval`. The format follows [Keep a Changelog](ht
 - `gate_hardness` docstring corrected: a case with an unmeasured shot is not
   kept (the code already did this; the docstring said it was retained).
 
-### PyPI summary says what the library does differently
-
-- The package summary shown on PyPI changed from "AI evaluation for teams
-  that ship models to production" to "LLM and agent evaluation with
-  confidence intervals, judge calibration and significance-tested
-  comparisons. Local-first."
-
-### Changelog entries live in `changelog.d/` until release
-
-- Contributors: each PR now adds its changelog entry as one file under
-  `changelog.d/` instead of editing the top of `[Unreleased]` in
-  CHANGELOG.md, so open PRs no longer conflict with each other on the
-  changelog. The release PR runs `python3 scripts/fold_changelog.py
-  <version> <date>` to move the fragments into the dated section. No change
-  to the package.
-
-### Exact (Clopper-Pearson) interval with one-sided bounds
-
-- Added `clopper_pearson_interval(pass_count, n, confidence=0.95,
-  alternative="two-sided")`. `alternative="upper"` gives a one-sided upper
-  bound, the figure to report for a leak or attack success rate: 0 hits in
-  100 gives an upper bound of 0.0295 at 95%, where the two-sided interval
-  gives 0.0362. Coverage is at least the nominal level for every true rate.
-  Checked against closed forms at 0 and n hits, the binomial tail equations,
-  exact coverage by enumeration, and SciPy 1.15.3 `binomtest` in
-  `tests/test_exact_interval.py`. Uses the existing `beta_quantile`
-  module; no new dependency.
-- The interval assumes the n cases are independent trials with one common
-  rate. Cases built from the same attack template or prompt are correlated,
-  and then this interval is too narrow even though it is called exact.
-  Bounds that account for template clustering come in a later change.
-- Counts must be integers: a rate such as 0.05, or a bool, raises
-  `TypeError`. A confidence so close to 0 that `1 - confidence` rounds to
-  1.0 raises `ValueError`. Confidence levels next to 1 (such as
-  `1 - 2**-53`) return the correct upper bound instead of 1.0.
-
 ### Google text judges count thinking tokens
 
 - The Google text judge (sync and async) recorded only
@@ -179,6 +163,51 @@ All notable changes to `multivon-eval`. The format follows [Keep a Changelog](ht
   A response with no usage records nothing. Cost stays unknown for models
   without a catalog price (Google and local models included); register one
   with `register_pricing`.
+
+### `run_pairwise` no longer counts judge failures as ties
+
+- When the pairwise judge raised (rate limit, timeout, missing key) the case
+  was recorded as a tie, so failures disappeared into the tie count. They are
+  now recorded with `winner="Error"`, counted by the new
+  `PairwiseReport.errors`, and left out of wins and ties. `str(report)` adds
+  a "Judge errors: k of n" line when there are any. The sign test already
+  ignored ties, so its p-value is unchanged by this part.
+- When every judge call fails, `run_pairwise` now emits a `RuntimeWarning`
+  with the first error, so a `verbose=False` caller does not read the empty
+  report as "no difference".
+- The judge's reply was read by its first letter, so "ANSWER: B" counted as a
+  win for A and "Both are fine" as a win for B. The first line must now be A,
+  B or Tie, optionally with quotes or markdown bold, the word "Response"
+  ("Response 'B'"), or a separator before more text ("Tie - both equal").
+  If the text after the separator contains an option letter, A or B
+  whichever the verdict, the line counts as an error ("A, B are equal",
+  "B, A clearly wins", "Tie - A and B are equal"). Letters count in the
+  case of the verdict, so the lowercase article in "B - a clearer answer"
+  does not; after a lowercase verdict both cases count, so "a, b are
+  equal" is an error. The capital article counts as a letter: "B. A
+  clearer answer." and "A. A clearer answer." are both errors. A capital
+  that starts a word, including one whose next letter is not ASCII
+  ("B - Büro ist besser", "A - Ação correta"), is not an option letter. An A or B
+  line that mentions a tie ("A - not a tie") is an error. Anything else
+  is an error, not a verdict. Replies such as "B is better" that the old
+  rule read correctly now count as errors; the prompt asks for the letter
+  alone.
+
+### PyPI summary says what the library does differently
+
+- The package summary shown on PyPI changed from "AI evaluation for teams
+  that ship models to production" to "LLM and agent evaluation with
+  confidence intervals, judge calibration and significance-tested
+  comparisons. Local-first."
+
+### Changelog entries live in `changelog.d/` until release
+
+- Contributors: each PR now adds its changelog entry as one file under
+  `changelog.d/` instead of editing the top of `[Unreleased]` in
+  CHANGELOG.md, so open PRs no longer conflict with each other on the
+  changelog. The release PR runs `python3 scripts/fold_changelog.py
+  <version> <date>` to move the fragments into the dated section. No change
+  to the package.
 
 ## [0.20.0] — 2026-09-21
 
