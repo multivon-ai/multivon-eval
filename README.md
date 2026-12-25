@@ -10,6 +10,9 @@
 multivon-eval is a Python library for testing LLM applications, RAG systems,
 and agents. Define task-specific cases, grade outputs, compare changes, and
 inspect quality failures separately from errors and missing evidence.
+Each run prints its pass rate with a 95% confidence interval, and
+`report.compare(other)` adds a paired McNemar p-value, so a change inside the
+noise is not read as an improvement.
 Runs and reports stay local; LLM graders call the judge provider you configure.
 No hosted account is required.
 
