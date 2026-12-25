@@ -140,6 +140,25 @@ def test_bad_version_or_date_writes_nothing(tmp_path, argv):
     assert (root / "changelog.d" / "x.md").exists()
 
 
+def test_missing_readme_is_refused(tmp_path, capsys):
+    # A PR that deletes changelog.d/README.md must fail --check, not pass it.
+    root = _repo(tmp_path, "", {"x.md": "### X\n\n- x\n"})
+    (root / "changelog.d" / "README.md").unlink()
+    assert fc.main(["--check", "--root", str(root)]) == 1
+    assert "README.md" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("version", ["0.20.2\n", "0.20.2 ", " 0.20.2"])
+def test_version_with_surrounding_whitespace_is_refused(tmp_path, version):
+    # re.match with $ accepted a trailing newline.
+    root = _repo(tmp_path, "", {"x.md": "### X\n\n- x\n"})
+    before = (root / "CHANGELOG.md").read_text(encoding="utf-8")
+    with pytest.raises(SystemExit) as exc:
+        fc.main([version, "2026-12-22", "--root", str(root)])
+    assert exc.value.code == 2
+    assert (root / "CHANGELOG.md").read_text(encoding="utf-8") == before
+
+
 def test_repo_fragments_are_valid():
     # Every fragment committed to this repo must fold cleanly at release time.
     assert fc.main(["--check"]) == 0
