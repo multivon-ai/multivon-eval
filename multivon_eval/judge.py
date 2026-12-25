@@ -361,7 +361,7 @@ def _sync_google_call(prompt: str, config: JudgeConfig) -> str:
         provider="google",
         model=config.model,
         input_tokens=getattr(usage, "prompt_token_count", 0) if usage else 0,
-        output_tokens=getattr(usage, "candidates_token_count", 0) if usage else 0,
+        output_tokens=_google_output_tokens(usage),
     )
     # google-genai returns text either via response.text or candidates[0].content.parts[0].text
     text = getattr(response, "text", None)
@@ -619,7 +619,7 @@ async def _async_google_call(prompt: str, config: JudgeConfig) -> str:
         provider="google",
         model=config.model,
         input_tokens=getattr(usage, "prompt_token_count", 0) if usage else 0,
-        output_tokens=getattr(usage, "candidates_token_count", 0) if usage else 0,
+        output_tokens=_google_output_tokens(usage),
     )
     text = getattr(response, "text", None)
     if not text and getattr(response, "candidates", None):
@@ -661,6 +661,12 @@ async def _async_litellm_call(prompt: str, config: JudgeConfig) -> str:
 
 
 # ── Cost / token accounting hook ────────────────────────────────────────────
+
+
+def _google_output_tokens(usage: object) -> int:
+    """Candidate plus thinking tokens; Google bills both at the output rate."""
+    return (int(getattr(usage, "candidates_token_count", 0) or 0)
+            + int(getattr(usage, "thoughts_token_count", 0) or 0))
 
 
 def _record_usage(*, provider: str, model: str, input_tokens: int, output_tokens: int) -> None:

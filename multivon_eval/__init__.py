@@ -54,6 +54,7 @@ from .experiments import (
     runs_needed, min_detectable_effect, cohens_h, benjamini_hochberg,
     mcnemar_test, bayesian_interval,
 )
+from .exact_interval import clopper_pearson_interval
 from .compliance import ComplianceReporter, github_actions_anchor
 from .reporters.html_compliance import ComplianceHtmlReporter, render_compliance_html
 from .exceptions import (
@@ -207,7 +208,7 @@ __all__ = [
     # Experiments + statistics
     "Experiment", "list_experiments", "wilson_interval", "bootstrap_interval",
     "runs_needed", "min_detectable_effect", "cohens_h", "benjamini_hochberg",
-    "mcnemar_test", "bayesian_interval",
+    "mcnemar_test", "bayesian_interval", "clopper_pearson_interval",
     # pass@k / pass^k reliability metrics
     "pass_at_k", "pass_hat_k", "PassKResult",
     # Grade-your-grader validation

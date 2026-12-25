@@ -220,20 +220,17 @@ def _auto_judge() -> JudgeConfig:
         return JudgeConfig(provider="anthropic", model="claude-haiku-4-5-20251001", temperature=0.0)
     if ok.startswith("sk-") and "..." not in ok:
         return JudgeConfig(provider="openai", model="gpt-4o-mini", temperature=0.0)
+    # Local Ollama, with a model it has pulled ("" if not running or none pulled).
+    from multivon_eval.local_judge import ollama_model
     base = os.getenv("OPENAI_BASE_URL", "http://localhost:11434/v1")
-    try:
-        import urllib.request
-        probe = base.rstrip("/").rsplit("/v1", 1)[0] + "/api/tags"
-        with urllib.request.urlopen(probe, timeout=0.5):
-            pass
+    model = ollama_model(base)
+    if model:
         os.environ.setdefault("OPENAI_API_KEY", "ollama-local-no-auth")
-        return JudgeConfig(provider="openai", model="llama3",
-                           base_url=base, temperature=0.0)
-    except Exception:
-        # Neither key nor a reachable Ollama. Return a placeholder so the
-        # module finishes importing; suite.run() will raise JudgeUnavailable
-        # with a plain-language setup hint. See multivon_eval/judge.py.
-        return JudgeConfig(provider="openai", model="gpt-4o-mini", temperature=0.0)
+        return JudgeConfig(provider="openai", model=model, base_url=base, temperature=0.0)
+    # Neither key nor an Ollama with a pulled model. Return a placeholder so the
+    # module finishes importing; suite.run() will raise JudgeUnavailable
+    # with a plain-language setup hint. See multivon_eval/judge.py.
+    return JudgeConfig(provider="openai", model="gpt-4o-mini", temperature=0.0)
 
 
 configure(_auto_judge())
@@ -352,8 +349,8 @@ def _have_judge() -> bool:
     judge-based evaluators without making the offline path fail.
 
     Checks (in order): valid-looking Anthropic key, valid-looking
-    OpenAI key, locally-running Ollama on :11434, OPENAI_BASE_URL
-    override (any OpenAI-compatible endpoint)."""
+    OpenAI key, then an Ollama server (:11434, or OPENAI_BASE_URL) that
+    has at least one model pulled."""
     ak = os.getenv("ANTHROPIC_API_KEY", "")
     ok = os.getenv("OPENAI_API_KEY", "")
     if ak.startswith("sk-ant-") and "..." not in ak:
@@ -362,20 +359,15 @@ def _have_judge() -> bool:
     if ok.startswith("sk-") and "..." not in ok:
         configure(JudgeConfig(provider="openai", model="gpt-4o-mini", temperature=0.0))
         return True
-    # Local LLM fallback. Probe Ollama's tags endpoint with a short
+    # Local Ollama, with a model it has pulled. The tags probe has a short
     # timeout so a missing daemon doesn't block startup.
+    from multivon_eval.local_judge import ollama_model
     base = os.getenv("OPENAI_BASE_URL", "http://localhost:11434/v1")
-    try:
-        import urllib.request
-        # Ollama responds at /api/tags on the same host:port as /v1.
-        probe = base.rstrip("/").rsplit("/v1", 1)[0] + "/api/tags"
-        with urllib.request.urlopen(probe, timeout=0.5):
-            pass
-    except Exception:
+    model = ollama_model(base)
+    if not model:
         return False
     os.environ.setdefault("OPENAI_API_KEY", "ollama-local-no-auth")
-    configure(JudgeConfig(provider="openai", model="llama3",
-                          base_url=base, temperature=0.0))
+    configure(JudgeConfig(provider="openai", model=model, base_url=base, temperature=0.0))
     return True
 
 
@@ -586,20 +578,17 @@ def _auto_judge() -> JudgeConfig:
         return JudgeConfig(provider="anthropic", model="claude-haiku-4-5-20251001", temperature=0.0)
     if ok.startswith("sk-") and "..." not in ok:
         return JudgeConfig(provider="openai", model="gpt-4o-mini", temperature=0.0)
+    # Local Ollama, with a model it has pulled ("" if not running or none pulled).
+    from multivon_eval.local_judge import ollama_model
     base = os.getenv("OPENAI_BASE_URL", "http://localhost:11434/v1")
-    try:
-        import urllib.request
-        probe = base.rstrip("/").rsplit("/v1", 1)[0] + "/api/tags"
-        with urllib.request.urlopen(probe, timeout=0.5):
-            pass
+    model = ollama_model(base)
+    if model:
         os.environ.setdefault("OPENAI_API_KEY", "ollama-local-no-auth")
-        return JudgeConfig(provider="openai", model="llama3",
-                           base_url=base, temperature=0.0)
-    except Exception:
-        # Fall back to OpenAI; will raise JudgeUnavailable with a
-        # plain-language setup hint at suite.run() time if neither
-        # key is set. See multivon_eval/judge.py _setup_hint.
-        return JudgeConfig(provider="openai", model="gpt-4o-mini", temperature=0.0)
+        return JudgeConfig(provider="openai", model=model, base_url=base, temperature=0.0)
+    # Fall back to OpenAI; will raise JudgeUnavailable with a
+    # plain-language setup hint at suite.run() time if neither
+    # key is set. See multivon_eval/judge.py _setup_hint.
+    return JudgeConfig(provider="openai", model="gpt-4o-mini", temperature=0.0)
 
 
 configure(_auto_judge())
@@ -721,17 +710,14 @@ def _auto_judge() -> JudgeConfig:
         return JudgeConfig(provider="anthropic", model="claude-haiku-4-5-20251001", temperature=0.0)
     if ok.startswith("sk-") and "..." not in ok:
         return JudgeConfig(provider="openai", model="gpt-4o-mini", temperature=0.0)
+    # Local Ollama, with a model it has pulled ("" if not running or none pulled).
+    from multivon_eval.local_judge import ollama_model
     base = os.getenv("OPENAI_BASE_URL", "http://localhost:11434/v1")
-    try:
-        import urllib.request
-        probe = base.rstrip("/").rsplit("/v1", 1)[0] + "/api/tags"
-        with urllib.request.urlopen(probe, timeout=0.5):
-            pass
+    model = ollama_model(base)
+    if model:
         os.environ.setdefault("OPENAI_API_KEY", "ollama-local-no-auth")
-        return JudgeConfig(provider="openai", model="llama3",
-                           base_url=base, temperature=0.0)
-    except Exception:
-        return JudgeConfig(provider="openai", model="gpt-4o-mini", temperature=0.0)
+        return JudgeConfig(provider="openai", model=model, base_url=base, temperature=0.0)
+    return JudgeConfig(provider="openai", model="gpt-4o-mini", temperature=0.0)
 
 
 configure(_auto_judge())

@@ -62,25 +62,9 @@ def _detect_judge() -> tuple[str, str, str]:
 
 
 def _first_ollama_model() -> str:
-    """Name of an installed Ollama model (instruction-tuned text models
-    preferred over vision/embedding ones), or "" if listing fails.
-
-    Hardcoding a default like "llama3" makes the keyless demo fail for
-    anyone who pulled different models — ask the server what it has.
-    """
-    import json
-    import urllib.request
-    try:
-        with urllib.request.urlopen(
-            "http://localhost:11434/api/tags", timeout=2
-        ) as resp:
-            names = [m.get("name", "") for m in json.load(resp).get("models", [])]
-    except Exception:
-        return ""
-    names = [n for n in names if n]
-    deprioritized = ("embed", "vision", "vl", "moondream", "llava")
-    text_first = sorted(names, key=lambda n: any(d in n.lower() for d in deprioritized))
-    return text_first[0] if text_first else ""
+    """Name of an installed Ollama model on :11434, or "" (see local_judge)."""
+    from .local_judge import ollama_model
+    return ollama_model(timeout=2)
 
 
 def _judge_reachable(cfg) -> tuple[bool, str]:
