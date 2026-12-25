@@ -24,8 +24,12 @@ CI equivalent: `python3 -m pytest tests/ --ignore=tests/test_integrations_live.p
 - Keep files under 500 lines.
 - Comments only for non-obvious WHY, never restating the code.
 - Honesty rules apply to code, docs, and commit messages alike: no
-  unverifiable claims; every reported number carries a CI or an explicit n;
-  prefer an honest UNKNOWN over a confident wrong answer.
+  unverifiable claims; every reported measurement (an aggregate estimate such
+  as a rate, mean, percentile or difference between runs) carries its n and a
+  CI; if no interval can be computed (for example the mean of a continuous
+  score from one case; a rate has a Wilson interval even at n = 1), report the
+  value, its n, and the interval as `UNKNOWN`; at n = 0, report n = 0 and no
+  estimate; prefer an honest `UNKNOWN` over a confident wrong answer.
 - Commit identity: `Multivon <hello@multivon.ai>`. No `Co-Authored-By`
   trailers.
 - For a behavior change, add a fragment `changelog.d/<topic>.md` (see
