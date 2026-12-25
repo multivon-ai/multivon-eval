@@ -5,13 +5,15 @@ description: Plan a regression suite's size with runs_needed, and why the min_de
 
 Your suite passes 90% of cases today. A prompt change ships, the next run passes 85%, and nothing in CI turns red. Whether that is a regression or noise depends on how many cases each run had. This page works the numbers for one common setup and shows where the library's shortcut figure is too optimistic.
 
-Every number below comes from the commands on this page, run against `multivon-eval` main on 2026-12-24.
+Every number below comes from the commands on this page, run against `multivon-eval` main at commit 21811c6.
 
 ## The question, stated as a test
 
 Two runs, one per version, `n` cases each. The old version passes with probability 0.90, the new one with 0.85. You want a two-sided test at alpha 0.05 to flag the drop 80% of the time (80% power).
 
-`runs_needed()` answers that with the standard two-proportion sample size formula. It is written for an improvement from `baseline` to `baseline + delta`, and the formula is symmetric in the two rates, so a drop from 0.90 to 0.85 is the same calculation as a rise from 0.85 to 0.90:
+This page treats the two runs as two independent samples. That is the test `compare_experiments` runs (a pooled two-proportion z-test), and it is what `runs_needed()` sizes. If both versions run on the same cases, `multivon-eval compare` runs McNemar's test on the paired outcomes instead, and the sizing here is usually more than that test needs. The caveats section below says more.
+
+`runs_needed()` answers the question with the standard two-proportion sample size formula. It compares `baseline` with `baseline + delta`, so a drop from `p` to `p - d` is `runs_needed(delta=d, baseline=p - d)`. The formula is symmetric in the two rates, so this gives the same answer as a rise from `p - d` to `p`:
 
 ```python
 from multivon_eval import runs_needed
@@ -37,8 +39,13 @@ from statistics import NormalDist
 
 Z_CRIT = NormalDist().inv_cdf(0.975)  # two-sided alpha 0.05
 
+def binom_pmf(n, p):
+    # Log space, so large n does not overflow a float. Assumes 0 < p < 1.
+    log_c = lambda k: math.lgamma(n + 1) - math.lgamma(k + 1) - math.lgamma(n - k + 1)
+    return [math.exp(log_c(k) + k * math.log(p) + (n - k) * math.log1p(-p)) for k in range(n + 1)]
+
 def z_test_power(n, p1, p2, z_crit=Z_CRIT):
-    pmf = lambda p: [math.comb(n, k) * p**k * (1 - p) ** (n - k) for k in range(n + 1)]
+    pmf = lambda p: binom_pmf(n, p)
     a, b = pmf(p1), pmf(p2)
     power = 0.0
     for x in range(n + 1):
@@ -82,7 +89,7 @@ n=200  printed 8.4pp  power at that drop 0.68  80% power needs 10pp
 n=500  printed 5.3pp  power at that drop 0.72  80% power needs 6pp
 ```
 
-At every n tried, a drop of the printed size is caught 53% to 72% of the time, not 80%. A 100-case suite at 90% prints about 12 points; the drop it catches 80% of the time is about 15. Read the printed figure as a lower bound on what you can detect. Until the approximation changes in the library, plan with `runs_needed()` and set `baseline` to the lower of the two rates.
+At every n tried, a drop of the printed size is caught 53% to 72% of the time, not 80%. A 100-case suite at 90% prints about 12 points; the drop it catches 80% of the time is about 15. Read the printed figure as a lower bound on what you can detect. Until the approximation changes in the library, plan with `runs_needed()`, passing the rate after the drop as `baseline` as shown above.
 
 ## What these numbers assume
 
