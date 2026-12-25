@@ -28,4 +28,6 @@ CI equivalent: `python3 -m pytest tests/ --ignore=tests/test_integrations_live.p
   prefer an honest UNKNOWN over a confident wrong answer.
 - Commit identity: `Multivon <hello@multivon.ai>`. No `Co-Authored-By`
   trailers.
-- Update CHANGELOG.md under `[Unreleased]` for behavior changes.
+- For a behavior change, add a fragment `changelog.d/<topic>.md` (see
+  `changelog.d/README.md`). Do not edit CHANGELOG.md; the release PR folds
+  the fragments in.
