@@ -72,6 +72,10 @@ def test_ollama_with_a_pulled_model_is_ok_and_names_it(monkeypatch, capsys):
 @pytest.mark.parametrize("names", [
     ["nomic-embed-text"],
     ["nomic-embed-text:latest", "mxbai-embed-large:latest"],
+    ["bge-m3:latest"],
+    ["all-minilm"],
+    ["bge-large:335m", "paraphrase-multilingual"],
+    ["library/all-minilm:33m"],
 ])
 def test_ollama_with_only_embedding_models_is_a_warning(monkeypatch, capsys, names):
     # An embedding model cannot answer a chat call, so it is no judge.
@@ -88,6 +92,8 @@ def test_ollama_model_never_returns_an_embedding_model(monkeypatch):
         assert local_judge.ollama_model() == ""
     with patch.object(local_judge.urllib.request, "urlopen", _tags(["nomic-embed-text", "llava:7b"])):
         assert local_judge.ollama_model() == "llava:7b"
+    with patch.object(local_judge.urllib.request, "urlopen", _tags(["bge-m3", "all-minilm", "qwen2.5:7b"])):
+        assert local_judge.ollama_model() == "qwen2.5:7b"
 
 
 @pytest.mark.parametrize("key", ["ANTHROPIC_API_KEY", "OPENAI_API_KEY", "GOOGLE_API_KEY"])

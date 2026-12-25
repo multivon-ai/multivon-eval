@@ -26,8 +26,16 @@ def _pulled(base_url: str, timeout: float) -> list[str]:
     return [n for n in names if isinstance(n, str) and n]
 
 
+# Embedding-only families in Ollama's library whose names lack "embed".
+_EMBEDDING_PREFIXES = ("bge-", "all-minilm", "paraphrase-multilingual")
+
+
 def _is_embedding(name: str) -> bool:
-    return "embed" in name.lower()
+    """True for names of embedding-only models: any name containing "embed",
+    plus the bge, all-minilm and paraphrase-multilingual families. An
+    embedding model named otherwise is not detected."""
+    base = name.lower().split(":", 1)[0].rsplit("/", 1)[-1]
+    return "embed" in base or base.startswith(_EMBEDDING_PREFIXES)
 
 
 def ollama_model(base_url: str = OLLAMA_BASE_URL, timeout: float = 0.5) -> str:
