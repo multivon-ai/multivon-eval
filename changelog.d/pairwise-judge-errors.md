@@ -13,14 +13,14 @@
   win for A and "Both are fine" as a win for B. The first line must now be A,
   B or Tie, optionally with quotes or markdown bold, the word "Response"
   ("Response 'B'"), or a separator before more text ("Tie - both equal").
-  If the text after the separator names the other option ("A, B are
-  equal", "A: weak; B: strong"), the line is a comparison and counts as an
-  error. Anything else is an error, not a verdict. Replies such as "B is
-  better" that the old rule read correctly now count as errors; the prompt
-  asks for the letter alone.
-- A capital "A" that starts the text after the separator, or a sentence in
-  it, and is followed by a lowercase word is read as the article, so
-  "B. A clearer answer." is a win for B, the same reading "A. A clearer
-  answer." gets for A. When the next word is a verb or a conjunction
-  ("B - A is close", "A and B"), "A" is the option and the line is a
-  comparison.
+  If the text after the separator contains an option letter, A or B
+  whichever the verdict, the line counts as an error ("A, B are equal",
+  "B, A clearly wins", "Tie - A and B are equal"). Letters count in the
+  case of the verdict, so the lowercase article in "B - a clearer answer"
+  does not; after a lowercase verdict both cases count, so "a, b are
+  equal" is an error. The capital article counts as a letter: "B. A
+  clearer answer." and "A. A clearer answer." are both errors. An A or B
+  line that mentions a tie ("A - not a tie") is an error. Anything else
+  is an error, not a verdict. Replies such as "B is better" that the old
+  rule read correctly now count as errors; the prompt asks for the letter
+  alone.
