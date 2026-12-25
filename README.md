@@ -16,7 +16,7 @@ No hosted account is required.
 [Documentation](https://docs.multivon.ai/) · [Examples](examples/README.md) ·
 [Benchmarks](benchmarks/README.md) · [Changelog](CHANGELOG.md)
 
-**Current release: 0.20.1 (December 25, 2026).** Python 3.10+, Apache 2.0.
+**Current release: 0.21.0 (December 26, 2026).** Python 3.10+, Apache 2.0.
 [Migration notes](docs/guides/migration-0-19.mdx).
 
 ## Start in 30 seconds
@@ -253,9 +253,9 @@ multivon-eval doctor --no-ping --json          # check configuration offline
 `doctor` exits 0 when clean, 2 when it finds warnings, and 1 when it finds an error.
 Use `multivon-eval --help` for all commands.
 
-## Current release: 0.20.1
+## Current release: 0.21.0
 
-0.20.1 is a correctness release. `suite.run_pairwise()` reports no longer name a
+0.21.0 is mostly a correctness release. `suite.run_pairwise()` reports no longer name a
 winner unless the sign test is significant; before, 3 wins to 1 printed model A
 as the verdict at p = 0.617 (the exact sign test now used gives 0.625), and
 `PairwiseReport.p_value()` returns `None` when no pair was decided, so code that
@@ -267,7 +267,10 @@ quantiles instead of a normal approximation, which was too narrow near 0 and 1
 as duplicates. Five docstrings that gave wrong numbers or advice are corrected
 (`runs_needed`, `min_detectable_effect`, `benjamini_hochberg`,
 `bootstrap_interval`, `gate_hardness`), and `runs_needed` now rejects a target pass rate above 1.
-The full list is in the changelog.
+New: `clopper_pearson_interval`, an exact interval with one-sided bounds.
+Vision calls and Google thinking tokens now count toward the cost tracker, and
+`multivon-eval init` templates use a model your Ollama has pulled instead of
+assuming llama3. The full list is in the changelog.
 
 ## 0.20.0 (September 21, 2026)
 

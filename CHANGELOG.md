@@ -4,7 +4,7 @@ All notable changes to `multivon-eval`. The format follows [Keep a Changelog](ht
 
 ## [Unreleased]
 
-## [0.20.1] — 2026-12-25
+## [0.21.0] — 2026-12-26
 
 ### `bayesian_interval` above n = 100 uses exact Beta quantiles
 
@@ -120,6 +120,65 @@ All notable changes to `multivon-eval`. The format follows [Keep a Changelog](ht
   changelog. The release PR runs `python3 scripts/fold_changelog.py
   <version> <date>` to move the fragments into the dated section. No change
   to the package.
+
+### Exact (Clopper-Pearson) interval with one-sided bounds
+
+- Added `clopper_pearson_interval(pass_count, n, confidence=0.95,
+  alternative="two-sided")`. `alternative="upper"` gives a one-sided upper
+  bound, the figure to report for a leak or attack success rate: 0 hits in
+  100 gives an upper bound of 0.0295 at 95%, where the two-sided interval
+  gives 0.0362. Coverage is at least the nominal level for every true rate.
+  Checked against closed forms at 0 and n hits, the binomial tail equations,
+  exact coverage by enumeration, and SciPy 1.15.3 `binomtest` in
+  `tests/test_exact_interval.py`. Uses the existing `beta_quantile`
+  module; no new dependency.
+- The interval assumes the n cases are independent trials with one common
+  rate. Cases built from the same attack template or prompt are correlated,
+  and then this interval is too narrow even though it is called exact.
+  Bounds that account for template clustering come in a later change.
+- Counts must be integers: a rate such as 0.05, or a bool, raises
+  `TypeError`. A confidence so close to 0 that `1 - confidence` rounds to
+  1.0 raises `ValueError`. Confidence levels next to 1 (such as
+  `1 - 2**-53`) return the correct upper bound instead of 1.0.
+
+### Google text judges count thinking tokens
+
+- The Google text judge (sync and async) recorded only
+  `usage_metadata.candidates_token_count` as output tokens and dropped
+  `thoughts_token_count`, so a thinking model's judge calls were undercounted
+  in `report.costs` and their estimated cost was too low. Both counts are now
+  recorded as output tokens, as the vision path does, because Google bills
+  thinking tokens at the output rate. A missing or `None` count is treated as
+  0. Tests: `tests/test_google_judge_usage.py`.
+
+### `init` templates use a model Ollama has pulled
+
+- Projects from `multivon-eval init -t rag`, `agent`, `regulated` and
+  `conversation` configured the judge as `model="llama3"` whenever a local
+  Ollama answered, even if llama3 was not pulled, so the first judge call
+  failed. They now ask Ollama's `/api/tags` for a pulled model (text models
+  before embedding and vision ones) and use it. An Ollama with no models
+  pulled counts as no judge: the `agent` template keeps its offline path, and
+  the others raise `JudgeUnavailable` with the setup hint at `suite.run()`.
+
+- `multivon_eval.local_judge.ollama_model(base_url, timeout)`: name of a model
+  the Ollama server behind an OpenAI-compatible `base_url` has pulled, or "".
+  The keyless demo (`python -m multivon_eval`) uses it too.
+
+### Vision calls report token usage
+
+- `call_vision` (used by the multimodal evaluators and by pdfhell) now
+  reports each call's input and output tokens to the active `CostTracker`,
+  as text judge calls already did. Before, vision calls recorded nothing, so
+  a run that used them showed no usage for those calls. Fields read:
+  Anthropic `usage.input_tokens`/`output_tokens`, OpenAI
+  `usage.prompt_tokens`/`completion_tokens`, Google
+  `usage_metadata.prompt_token_count` and, as output,
+  `candidates_token_count` plus `thoughts_token_count` (Google prices
+  thinking tokens at the output rate), and Ollama `prompt_eval_count`/`eval_count`.
+  A response with no usage records nothing. Cost stays unknown for models
+  without a catalog price (Google and local models included); register one
+  with `register_pricing`.
 
 ## [0.20.0] — 2026-09-21
 
