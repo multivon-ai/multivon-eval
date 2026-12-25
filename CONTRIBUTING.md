@@ -51,6 +51,10 @@ exercise the affected integration with its real upstream package installed.
 
 ## Before release
 
+0. Fold the changelog fragments into the release section:
+   `python3 scripts/fold_changelog.py <version> <YYYY-MM-DD>`. It moves
+   `[Unreleased]` and every `changelog.d/*.md` fragment into a dated section
+   and deletes the fragments. Review the result before committing.
 1. Run the tracked core suite with Python 3.10 and a current supported Python.
    Check the configured 3.10–3.14 CI jobs; local tests are not proof of remote CI.
 2. Install the affected extras and run their integration tests. A skipped test
@@ -82,7 +86,12 @@ Install development extras such as `datasets`, `inspect`, `gymnasium`, `review`,
 - Tests for every behavior change. A bug fix comes with the test that would
   have caught it.
 - Docs updated in the same PR — README, ROADMAP.md, or docstrings, whichever
-  the change touches. CHANGELOG.md gets an entry under `[Unreleased]`.
+  the change touches.
+- Changelog: add one file `changelog.d/<short-topic>.md` with a `### Heading`
+  and bullets, the same shape as an entry under `[Unreleased]`. Do not edit
+  CHANGELOG.md itself: every PR that adds to the top of `[Unreleased]` conflicts
+  with every other open PR that does, while separate fragment files never
+  conflict. See `changelog.d/README.md`.
 - Keep files under 500 lines. Comments explain non-obvious *why*, not what.
 - Small, focused PRs review faster than large ones.
 
