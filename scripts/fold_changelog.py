@@ -24,7 +24,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 UNRELEASED = "## [Unreleased]"
-_VERSION = re.compile(r"^\d+\.\d+\.\d+(?:[.-]?(?:a|b|rc|post|dev)\d+)?$")
+_VERSION = re.compile(r"\d+\.\d+\.\d+(?:[.-]?(?:a|b|rc|post|dev)\d+)?")
 
 
 _DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
@@ -39,6 +39,8 @@ def fragment_paths(fragments_dir: Path) -> tuple[list[Path], list[str]]:
     if not fragments_dir.is_dir():
         return [], [f"{fragments_dir.name}/ is missing"]
     paths, problems = [], []
+    if not (fragments_dir / "README.md").is_file():
+        problems.append(f"{fragments_dir.name}/README.md is missing; restore it from main")
     for p in sorted(fragments_dir.iterdir()):
         if p.name == "README.md":
             continue
@@ -101,7 +103,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.check:
         print(f"{len(paths)} fragment(s) OK")
         return 0
-    if not args.version or not _VERSION.match(args.version):
+    if not args.version or not _VERSION.fullmatch(args.version):
         ap.error("give a version such as 0.20.2")
     day = args.date or date.today().isoformat()
     # The regex first: on 3.11+ fromisoformat also takes 20261222 and 2026-W52-2.
