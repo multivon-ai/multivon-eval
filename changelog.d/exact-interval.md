@@ -13,3 +13,7 @@
   rate. Cases built from the same attack template or prompt are correlated,
   and then this interval is too narrow even though it is called exact.
   Bounds that account for template clustering come in a later change.
+- Counts must be integers: a rate such as 0.05, or a bool, raises
+  `TypeError`. A confidence so close to 0 that `1 - confidence` rounds to
+  1.0 raises `ValueError`. Confidence levels next to 1 (such as
+  `1 - 2**-53`) return the correct upper bound instead of 1.0.

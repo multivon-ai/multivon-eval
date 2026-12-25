@@ -156,3 +156,48 @@ def test_counts_outside_range_raise(args):
 def test_bad_options_raise(kwargs):
     with pytest.raises(ValueError):
         clopper_pearson_interval(1, 5, **kwargs)
+
+
+# --- input types and extreme confidence (review round 2) --------------------
+
+@pytest.mark.parametrize("args", [(0.05, 100), (True, 5), (1, 5.0), (1, True), ("1", 5)])
+def test_non_integer_counts_raise(args):
+    # 0.05 is a rate passed where a count belongs; it used to return (8.7e-19, 0.0372).
+    with pytest.raises(TypeError):
+        clopper_pearson_interval(*args)
+
+
+def test_numpy_style_integral_counts_are_accepted():
+    class Count(int):
+        pass
+    assert clopper_pearson_interval(Count(0), Count(100), alternative="upper")[1] == pytest.approx(
+        1 - 0.05 ** (1 / 100), abs=1e-12
+    )
+
+
+@pytest.mark.parametrize("confidence", [1e-17, 1e-300])
+def test_confidence_lost_to_rounding_raises(confidence):
+    # 1 - 1e-17 == 1.0 in floating point; this used to return (0.0, 0.0) at 500/1000.
+    with pytest.raises(ValueError):
+        clopper_pearson_interval(500, 1000, confidence, alternative="upper")
+
+
+def test_confidence_next_to_one_zero_hits_matches_closed_form():
+    confidence = 1 - 2**-53
+    alpha = 1.0 - confidence  # exactly 2**-53, so the expected values use the same alpha
+    lo, hi = clopper_pearson_interval(0, 1000, confidence)
+    assert lo == 0.0
+    # (1 - p)^n = alpha / 2  =>  p = 1 - (alpha/2)^(1/n), via expm1 for accuracy
+    assert hi == pytest.approx(-math.expm1(math.log(alpha / 2) / 1000), rel=1e-9)
+    assert hi < 0.04  # it used to return 1.0
+    _, hi1 = clopper_pearson_interval(0, 1000, confidence, alternative="upper")
+    assert hi1 == pytest.approx(-math.expm1(math.log(alpha) / 1000), rel=1e-9)
+
+
+def test_confidence_next_to_one_interior_satisfies_tail_equation():
+    confidence = 1 - 2**-53
+    alpha = 1.0 - confidence
+    lo, hi = clopper_pearson_interval(500, 1000, confidence)
+    assert 0.0 < lo < 0.5 < hi < 1.0  # the upper bound used to be 1.0
+    assert _binom_tail_le(500, 1000, hi) == pytest.approx(alpha / 2, rel=1e-6)
+    assert _binom_tail_ge(500, 1000, lo) == pytest.approx(alpha / 2, rel=1e-6)
