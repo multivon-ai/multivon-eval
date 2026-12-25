@@ -71,6 +71,37 @@ def test_one_sided_upper_solves_its_tail_equation(k, n):
     assert _binom_tail_le(k, n, hi) == pytest.approx(0.05, abs=1e-9)
 
 
+@pytest.mark.parametrize("k,n", [(1, 5), (3, 10), (48, 50), (193, 200)])
+def test_one_sided_lower_solves_its_tail_equation(k, n):
+    lo, hi = clopper_pearson_interval(k, n, alternative="lower")
+    assert hi == 1.0
+    assert _binom_tail_ge(k, n, lo) == pytest.approx(0.05, abs=1e-9)
+
+
+# --- non-default confidence --------------------------------------------------
+
+@pytest.mark.parametrize("confidence", [0.80, 0.90, 0.99])
+@pytest.mark.parametrize("n", [1, 10, 100])
+def test_confidence_reaches_the_closed_forms(confidence, n):
+    alpha = 1 - confidence
+    assert clopper_pearson_interval(0, n, confidence, "upper")[1] == pytest.approx(1 - alpha ** (1 / n), abs=1e-12)
+    assert clopper_pearson_interval(n, n, confidence, "lower")[0] == pytest.approx(alpha ** (1 / n), abs=1e-12)
+    assert clopper_pearson_interval(0, n, confidence)[1] == pytest.approx(1 - (alpha / 2) ** (1 / n), abs=1e-12)
+
+
+@pytest.mark.parametrize("confidence", [0.90, 0.99])
+@pytest.mark.parametrize("k,n", [(1, 5), (3, 10), (15, 30), (2, 100)])
+def test_confidence_reaches_the_tail_equations(confidence, k, n):
+    alpha = 1 - confidence
+    lo, hi = clopper_pearson_interval(k, n, confidence)
+    assert _binom_tail_ge(k, n, lo) == pytest.approx(alpha / 2, abs=1e-9)
+    assert _binom_tail_le(k, n, hi) == pytest.approx(alpha / 2, abs=1e-9)
+    lo1 = clopper_pearson_interval(k, n, confidence, "lower")[0]
+    hi1 = clopper_pearson_interval(k, n, confidence, "upper")[1]
+    assert _binom_tail_ge(k, n, lo1) == pytest.approx(alpha, abs=1e-9)
+    assert _binom_tail_le(k, n, hi1) == pytest.approx(alpha, abs=1e-9)
+
+
 def test_matches_recorded_scipy_values():
     # scipy 1.15.3: binomtest(k, n).proportion_ci(0.95, method="exact"),
     # printed with 10 significant digits.
@@ -89,17 +120,18 @@ def test_matches_recorded_scipy_values():
 
 # --- coverage, computed exactly ---------------------------------------------
 
+@pytest.mark.parametrize("confidence", [0.90, 0.95, 0.99])
 @pytest.mark.parametrize("n", [5, 20, 60])
-@pytest.mark.parametrize("alternative", ["two-sided", "upper"])
-def test_exact_coverage_is_at_least_nominal(n, alternative):
-    intervals = [clopper_pearson_interval(k, n, alternative=alternative) for k in range(n + 1)]
+@pytest.mark.parametrize("alternative", ["two-sided", "upper", "lower"])
+def test_exact_coverage_is_at_least_nominal(n, alternative, confidence):
+    intervals = [clopper_pearson_interval(k, n, confidence, alternative) for k in range(n + 1)]
     for p in [0.001, 0.005, 0.01, 0.02, 0.05, 0.1, 0.3, 0.5, 0.7, 0.9, 0.99]:
         cover = math.fsum(
             math.comb(n, k) * p**k * (1 - p) ** (n - k)
             for k, (lo, hi) in enumerate(intervals)
             if lo <= p <= hi
         )
-        assert cover >= 0.95 - 1e-12, (n, alternative, p, cover)
+        assert cover >= confidence - 1e-12, (n, alternative, confidence, p, cover)
 
 
 # --- edges and input checks -------------------------------------------------

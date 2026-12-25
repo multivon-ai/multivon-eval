@@ -4,18 +4,6 @@ All notable changes to `multivon-eval`. The format follows [Keep a Changelog](ht
 
 ## [Unreleased]
 
-### Exact (Clopper-Pearson) interval with one-sided bounds
-
-- Added `clopper_pearson_interval(pass_count, n, confidence=0.95,
-  alternative="two-sided")`. `alternative="upper"` gives a one-sided upper
-  bound, the figure to report for a leak or attack success rate: 0 hits in
-  100 gives an upper bound of 0.0295 at 95%, where the two-sided interval
-  gives 0.0362. Coverage is at least the nominal level for every true rate.
-  Checked against closed forms at 0 and n hits, the binomial tail equations,
-  exact coverage by enumeration, and SciPy 1.15.3 `binomtest` in
-  `tests/test_exact_interval.py`. Uses the existing `beta_quantile`
-  module; no new dependency.
-
 ### `bayesian_interval` above n = 100 uses exact Beta quantiles
 
 - Correction: for n > 100, `bayesian_interval` used a normal approximation
