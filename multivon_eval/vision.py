@@ -51,6 +51,19 @@ from .provider_evidence import observe_provider
 from .provider_http import google_http_options, sdk_http_client
 
 
+def _record_vision_usage(provider: str, model: str, input_tokens: Any, *output_parts: Any) -> None:
+    """Report one vision call's tokens to the active cost tracker, if any.
+
+    Several output fields can apply: Google reports thinking tokens in
+    ``thoughts_token_count``, separate from ``candidates_token_count``, and
+    prices both at the output rate. Missing or None counts are treated as 0.
+    """
+    from .judge import _record_usage
+    _record_usage(provider=provider, model=model or "",
+                  input_tokens=int(input_tokens or 0),
+                  output_tokens=sum(int(part or 0) for part in output_parts))
+
+
 # Models we know support vision input. Conservative: when in doubt we
 # don't gate (rely on the provider API to surface a real error).
 # Prefix-match — "gpt-5" catches gpt-5, gpt-5-mini, gpt-5.1, gpt-5.4, etc.
@@ -230,6 +243,9 @@ def _anthropic_call(prompt: str, sources: list[str], judge: Any, max_tokens: int
 
     with anthropic.Anthropic(http_client=sdk_http_client(anthropic), **_client_kwargs(judge)) as client:
         msg = client.messages.create(**kwargs)
+    usage = getattr(msg, "usage", None)
+    _record_vision_usage("anthropic", judge.model, getattr(usage, "input_tokens", 0),
+                         getattr(usage, "output_tokens", 0))
     return "".join(b.text for b in msg.content if getattr(b, "type", "") == "text")
 
 
@@ -274,6 +290,9 @@ def _openai_call(prompt: str, sources: list[str], judge: Any, max_tokens: int) -
         kwargs["temperature"] = getattr(judge, "temperature", 0.0)
 
     resp = client.chat.completions.create(**kwargs)
+    usage = getattr(resp, "usage", None)
+    _record_vision_usage("openai", judge.model, getattr(usage, "prompt_tokens", 0),
+                         getattr(usage, "completion_tokens", 0))
     return resp.choices[0].message.content or ""
 
 
@@ -311,6 +330,10 @@ def _google_call(prompt: str, sources: list[str], judge: Any, max_tokens: int) -
             max_output_tokens=max_tokens,
         ),
     )
+    usage = getattr(resp, "usage_metadata", None)
+    _record_vision_usage("google", judge.model, getattr(usage, "prompt_token_count", 0),
+                         getattr(usage, "candidates_token_count", 0),
+                         getattr(usage, "thoughts_token_count", 0))
     return resp.text or ""
 
 
@@ -377,6 +400,8 @@ def _ollama_call(prompt: str, sources: list[str], judge: Any, max_tokens: int) -
             f"Is ollama running at {host}? (`ollama serve`)"
         ) from exc
 
+    _record_vision_usage("ollama", judge.model, body.get("prompt_eval_count", 0),
+                         body.get("eval_count", 0))
     return (body.get("message", {}).get("content", "") or "").strip()
 
 
