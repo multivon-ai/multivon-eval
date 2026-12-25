@@ -162,6 +162,28 @@ def _image_to_data_uri(src: str) -> tuple[str, str, str]:
     return f"data:{mime};base64,{data}", mime, data
 
 
+def _reason(value: Any) -> str | None:
+    """An SDK enum's name, or the value as text; None when absent."""
+    if value is None:
+        return None
+    return getattr(value, "name", None) or str(value)
+
+
+def _no_text(provider: str, model: str, max_tokens: int, finish: str | None = None,
+             block: str | None = None, refusal: str | None = None) -> JudgeUnavailable:
+    """Error for a reply with no text. Returning "" would let callers score an
+    empty string as the model's answer instead of counting a failed call."""
+    parts = [f"finish_reason={finish}" if finish else "",
+             f"block_reason={block}" if block else "",
+             f"refusal: {refusal[:200]}" if refusal else ""]
+    detail = "; ".join(p for p in parts if p) or "no reason given"
+    msg = f"{provider} vision call returned no text for {model} ({detail})."
+    if (finish or "").upper() in ("MAX_TOKENS", "LENGTH"):
+        msg += (f" The output budget ran out before any answer; thinking tokens count "
+                f"against it. Raise max_tokens (it was {max_tokens}).")
+    return JudgeUnavailable(msg)
+
+
 def call_vision(
     prompt: str,
     sources: list[str],
@@ -177,7 +199,8 @@ def call_vision(
     by ``judge.provider``.
 
     Raises :class:`JudgeUnavailable` if the SDK is missing, an API key
-    isn't set, the model is text-only, or the request is rejected.
+    isn't set, the model is text-only, the request is rejected, or the
+    reply has no text (the error names the finish or block reason).
     """
     if not _is_vision_capable(judge):
         raise JudgeUnavailable(
@@ -293,7 +316,13 @@ def _openai_call(prompt: str, sources: list[str], judge: Any, max_tokens: int) -
     usage = getattr(resp, "usage", None)
     _record_vision_usage("openai", judge.model, getattr(usage, "prompt_tokens", 0),
                          getattr(usage, "completion_tokens", 0))
-    return resp.choices[0].message.content or ""
+    choice = resp.choices[0]
+    text = choice.message.content or ""
+    if not text.strip():
+        raise _no_text("openai", judge.model, max_tokens,
+                       finish=_reason(getattr(choice, "finish_reason", None)),
+                       refusal=getattr(choice.message, "refusal", None))
+    return text
 
 
 @observe_provider("google", "judge")
@@ -334,7 +363,14 @@ def _google_call(prompt: str, sources: list[str], judge: Any, max_tokens: int) -
     _record_vision_usage("google", judge.model, getattr(usage, "prompt_token_count", 0),
                          getattr(usage, "candidates_token_count", 0),
                          getattr(usage, "thoughts_token_count", 0))
-    return resp.text or ""
+    text = resp.text or ""
+    if not text.strip():
+        candidates = getattr(resp, "candidates", None) or []
+        finish = _reason(getattr(candidates[0], "finish_reason", None)) if candidates else None
+        feedback = getattr(resp, "prompt_feedback", None)
+        raise _no_text("google", judge.model, max_tokens, finish=finish,
+                       block=_reason(getattr(feedback, "block_reason", None)))
+    return text
 
 
 @observe_provider("ollama", "judge")
@@ -402,7 +438,10 @@ def _ollama_call(prompt: str, sources: list[str], judge: Any, max_tokens: int) -
 
     _record_vision_usage("ollama", judge.model, body.get("prompt_eval_count", 0),
                          body.get("eval_count", 0))
-    return (body.get("message", {}).get("content", "") or "").strip()
+    text = (body.get("message", {}).get("content", "") or "").strip()
+    if not text:
+        raise _no_text("ollama", judge.model, max_tokens, finish=body.get("done_reason"))
+    return text
 
 
 def _pdf_to_png_b64(pdf_b64: str) -> str:
