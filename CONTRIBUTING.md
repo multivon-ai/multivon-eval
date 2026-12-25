@@ -107,8 +107,8 @@ to the same standard:
   or a difference between two runs, over a set of evaluation cases or repeated
   trials. A single case's score is an observation, and a plain count ("50
   cases") is the n, so neither needs an interval. If no interval can be
-  computed (for example the mean of a continuous score from one case; a rate
-  has a Wilson interval even at n = 1), report the observed value, its n, and
+  computed (for example the mean of a continuous score from one case; a
+  proportion such as a pass rate has a Wilson interval even at n = 1), report the observed value, its n, and
   the interval as `UNKNOWN`. At n = 0, report n = 0 and no estimate.
 - Prefer an honest `UNKNOWN` over a confident wrong answer, in evaluator
   output and in documentation alike.
