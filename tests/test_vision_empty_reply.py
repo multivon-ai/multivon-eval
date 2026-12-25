@@ -2,8 +2,10 @@
 
 ``_google_call`` returned ``resp.text or ""`` (and the OpenAI and Ollama
 paths did the same), so an empty reply looked like a model answer and a
-pdfhell run could report no API errors while many answers were empty. pdfhell records a raised exception as an ``[error]``
-row, which it keeps out of the accuracy figures.
+pdfhell run could report no API errors while many answers were empty.
+pdfhell records a raised exception as an ``[error]`` row, counted in its
+API error rate (and still as a miss in the pass rate) instead of in its
+refusal rate. A model refusal is text, not a failed call, and is returned.
 """
 from __future__ import annotations
 
@@ -103,7 +105,7 @@ def test_google_text_reply_is_unchanged(monkeypatch, png, tracker):
 
 def _install_fake_openai(monkeypatch, message, finish):
     resp = SimpleNamespace(
-        choices=[SimpleNamespace(message=message, finish_reason=finish)],
+        choices=[SimpleNamespace(message=message, finish_reason=finish)] if message else [],
         usage=SimpleNamespace(prompt_tokens=100, completion_tokens=7),
     )
 
@@ -125,11 +127,19 @@ def test_openai_empty_reply_raises_with_finish_reason(monkeypatch, png, tracker)
     assert len(_entries(tracker)) == 1
 
 
-def test_openai_refusal_is_named(monkeypatch, png, tracker):
+def test_openai_refusal_is_returned_as_text(monkeypatch, png, tracker):
+    # A refusal is the model's answer, not a failed call: callers score it.
     _install_fake_openai(monkeypatch, SimpleNamespace(content=None, refusal="I can't help with that."),
                          "stop")
-    with pytest.raises(JudgeUnavailable, match="refusal: I can't help with that."):
+    assert call_vision("q", [png], _judge("openai", "gpt-4o")) == "I can't help with that."
+    assert len(_entries(tracker)) == 1
+
+
+def test_openai_reply_without_choices_raises(monkeypatch, png, tracker):
+    _install_fake_openai(monkeypatch, None, None)
+    with pytest.raises(JudgeUnavailable, match="no choices"):
         call_vision("q", [png], _judge("openai", "gpt-4o"))
+    assert len(_entries(tracker)) == 1
 
 
 def test_openai_text_reply_is_unchanged(monkeypatch, png, tracker):

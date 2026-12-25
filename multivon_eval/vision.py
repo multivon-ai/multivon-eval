@@ -170,12 +170,11 @@ def _reason(value: Any) -> str | None:
 
 
 def _no_text(provider: str, model: str, max_tokens: int, finish: str | None = None,
-             block: str | None = None, refusal: str | None = None) -> JudgeUnavailable:
+             block: str | None = None) -> JudgeUnavailable:
     """Error for a reply with no text. Returning "" would let callers score an
     empty string as the model's answer instead of counting a failed call."""
     parts = [f"finish_reason={finish}" if finish else "",
-             f"block_reason={block}" if block else "",
-             f"refusal: {refusal[:200]}" if refusal else ""]
+             f"block_reason={block}" if block else ""]
     detail = "; ".join(p for p in parts if p) or "no reason given"
     msg = f"{provider} vision call returned no text for {model} ({detail})."
     if (finish or "").upper() in ("MAX_TOKENS", "LENGTH"):
@@ -316,12 +315,18 @@ def _openai_call(prompt: str, sources: list[str], judge: Any, max_tokens: int) -
     usage = getattr(resp, "usage", None)
     _record_vision_usage("openai", judge.model, getattr(usage, "prompt_tokens", 0),
                          getattr(usage, "completion_tokens", 0))
-    choice = resp.choices[0]
+    choices = getattr(resp, "choices", None) or []
+    if not choices:
+        raise _no_text("openai", judge.model, max_tokens, finish="no choices")
+    choice = choices[0]
     text = choice.message.content or ""
     if not text.strip():
+        # A refusal is the model's answer, so callers score it as one.
+        refusal = getattr(choice.message, "refusal", None)
+        if isinstance(refusal, str) and refusal.strip():
+            return refusal
         raise _no_text("openai", judge.model, max_tokens,
-                       finish=_reason(getattr(choice, "finish_reason", None)),
-                       refusal=getattr(choice.message, "refusal", None))
+                       finish=_reason(getattr(choice, "finish_reason", None)))
     return text
 
 
