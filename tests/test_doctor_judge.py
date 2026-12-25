@@ -69,6 +69,27 @@ def test_ollama_with_a_pulled_model_is_ok_and_names_it(monkeypatch, capsys):
     assert "http://localhost:11434/v1" in row["detail"]
 
 
+@pytest.mark.parametrize("names", [
+    ["nomic-embed-text"],
+    ["nomic-embed-text:latest", "mxbai-embed-large:latest"],
+])
+def test_ollama_with_only_embedding_models_is_a_warning(monkeypatch, capsys, names):
+    # An embedding model cannot answer a chat call, so it is no judge.
+    code, out = _run(monkeypatch, capsys, _tags(names))
+    row = _judge_row(out)
+    assert row["status"] == "WARN"
+    assert "only embedding models" in row["detail"]
+    assert "ollama pull" in row["detail"]
+    assert code == 2
+
+
+def test_ollama_model_never_returns_an_embedding_model(monkeypatch):
+    with patch.object(local_judge.urllib.request, "urlopen", _tags(["nomic-embed-text:latest"])):
+        assert local_judge.ollama_model() == ""
+    with patch.object(local_judge.urllib.request, "urlopen", _tags(["nomic-embed-text", "llava:7b"])):
+        assert local_judge.ollama_model() == "llava:7b"
+
+
 @pytest.mark.parametrize("key", ["ANTHROPIC_API_KEY", "OPENAI_API_KEY", "GOOGLE_API_KEY"])
 def test_a_provider_key_is_ok_without_asking_ollama(monkeypatch, capsys, key):
     _, out = _run(monkeypatch, capsys, _refused, env={key: "sk-ant-x" * 4})

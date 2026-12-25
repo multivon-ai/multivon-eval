@@ -11,28 +11,42 @@ import os
 import urllib.request
 
 OLLAMA_BASE_URL = "http://localhost:11434/v1"
-_DEPRIORITIZED = ("embed", "vision", "vl", "moondream", "llava")
+_DEPRIORITIZED = ("vision", "vl", "moondream", "llava")
 
 
-def ollama_model(base_url: str = OLLAMA_BASE_URL, timeout: float = 0.5) -> str:
-    """Name of a model pulled on the Ollama server behind ``base_url``.
-
-    ``base_url`` is the OpenAI-compatible endpoint (``.../v1``); the model
-    list is read from ``/api/tags`` on the same host and port. Instruction
-    text models come before embedding and vision models; otherwise Ollama's
-    order is kept. Returns "" when the server is unreachable, is not Ollama,
-    or has no models pulled.
-    """
+def _pulled(base_url: str, timeout: float) -> list[str]:
+    """Names Ollama's ``/api/tags`` lists, or [] when it cannot be read."""
     tags = base_url.rstrip("/").rsplit("/v1", 1)[0] + "/api/tags"
     try:
         with urllib.request.urlopen(tags, timeout=timeout) as resp:
             models = json.load(resp).get("models", [])
         names = [m.get("name", "") for m in models if isinstance(m, dict)]
     except Exception:
-        return ""
-    names = [n for n in names if isinstance(n, str) and n]
-    names.sort(key=lambda n: any(d in n.lower() for d in _DEPRIORITIZED))
-    return names[0] if names else ""
+        return []
+    return [n for n in names if isinstance(n, str) and n]
+
+
+def _is_embedding(name: str) -> bool:
+    return "embed" in name.lower()
+
+
+def ollama_model(base_url: str = OLLAMA_BASE_URL, timeout: float = 0.5) -> str:
+    """Name of a model pulled on the Ollama server behind ``base_url``.
+
+    ``base_url`` is the OpenAI-compatible endpoint (``.../v1``); the model
+    list is read from ``/api/tags`` on the same host and port. Embedding
+    models are never returned, because they cannot answer a chat call.
+    Instruction text models come before vision models; otherwise Ollama's
+    order is kept. Returns "" when the server is unreachable, is not Ollama,
+    or has no chat model pulled.
+    """
+    return _choose(_pulled(base_url, timeout))
+
+
+def _choose(names: list[str]) -> str:
+    chat = [n for n in names if not _is_embedding(n)]
+    chat.sort(key=lambda n: any(d in n.lower() for d in _DEPRIORITIZED))
+    return chat[0] if chat else ""
 
 
 _KEYS = ("ANTHROPIC_API_KEY", "OPENAI_API_KEY", "GOOGLE_API_KEY")
@@ -42,16 +56,23 @@ def judge_status() -> tuple[str, str]:
     """Status and detail for the judge row of ``multivon-eval doctor``.
 
     OK when a provider key is set, when OPENAI_BASE_URL names a custom
-    server (not contacted), or when the local Ollama server has a model
-    pulled. Otherwise WARN: deterministic evaluators still run, but every
-    judge-based evaluator will fail.
+    server (not contacted), or when the local Ollama server has a chat
+    model pulled. Otherwise WARN: deterministic evaluators still run, but
+    every judge-based evaluator will fail.
     """
     keys = [k for k in _KEYS if os.environ.get(k)]
     if keys:
         return "OK", ", ".join(keys) + " set"
     if os.environ.get("OPENAI_BASE_URL"):
         return "OK", "OPENAI_BASE_URL set (server not checked)"
-    model = ollama_model()
+    pulled = _pulled(OLLAMA_BASE_URL, 0.5)
+    model = _choose(pulled)
+    if pulled and not model:
+        return "WARN", (
+            f"Ollama has only embedding models pulled ({', '.join(pulled)}), "
+            "which cannot judge: judge-based evaluators will fail. Run "
+            "`ollama pull <model>` for a chat model, or set a provider key"
+        )
     if model:
         return "OK", (
             f"Ollama has {model!r} pulled: JudgeConfig(provider='openai', "

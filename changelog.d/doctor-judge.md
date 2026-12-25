@@ -9,3 +9,8 @@
   fail. It used to say "evaluations should work; some optional features
   unavailable", although every judge-based evaluator fails on such a
   machine.
+- An Ollama server with only embedding models pulled (for example
+  `nomic-embed-text`) counts as no judge: the row is a WARN that says so.
+  `local_judge.ollama_model()` no longer returns an embedding model, so the
+  `init` templates and the keyless demo do not configure one as the judge
+  either; before, such a model failed on the first chat call.
