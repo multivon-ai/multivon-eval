@@ -7,6 +7,7 @@ anyone who pulled a different model, so ask the server what it has.
 from __future__ import annotations
 
 import json
+import os
 import urllib.request
 
 OLLAMA_BASE_URL = "http://localhost:11434/v1"
@@ -32,3 +33,32 @@ def ollama_model(base_url: str = OLLAMA_BASE_URL, timeout: float = 0.5) -> str:
     names = [n for n in names if isinstance(n, str) and n]
     names.sort(key=lambda n: any(d in n.lower() for d in _DEPRIORITIZED))
     return names[0] if names else ""
+
+
+_KEYS = ("ANTHROPIC_API_KEY", "OPENAI_API_KEY", "GOOGLE_API_KEY")
+
+
+def judge_status() -> tuple[str, str]:
+    """Status and detail for the judge row of ``multivon-eval doctor``.
+
+    OK when a provider key is set, when OPENAI_BASE_URL names a custom
+    server (not contacted), or when the local Ollama server has a model
+    pulled. Otherwise WARN: deterministic evaluators still run, but every
+    judge-based evaluator will fail.
+    """
+    keys = [k for k in _KEYS if os.environ.get(k)]
+    if keys:
+        return "OK", ", ".join(keys) + " set"
+    if os.environ.get("OPENAI_BASE_URL"):
+        return "OK", "OPENAI_BASE_URL set (server not checked)"
+    model = ollama_model()
+    if model:
+        return "OK", (
+            f"Ollama has {model!r} pulled: JudgeConfig(provider='openai', "
+            f"model={model!r}, base_url='{OLLAMA_BASE_URL}')"
+        )
+    return "WARN", (
+        "none reachable: judge-based evaluators will fail. Set "
+        "ANTHROPIC_API_KEY, OPENAI_API_KEY or GOOGLE_API_KEY, or run Ollama "
+        "and `ollama pull <model>`"
+    )
