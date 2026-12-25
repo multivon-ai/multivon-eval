@@ -54,8 +54,11 @@ def clopper_pearson_interval(
     for name, value in (("pass_count", pass_count), ("n", n)):
         if isinstance(value, bool) or not isinstance(value, numbers.Integral):
             raise TypeError(f"{name} must be an integer count, got {value!r}")
+    # Normalise to Python ints: a fixed-width integral (a NumPy int8, say)
+    # would wrap in n - k + 1 below.
+    pass_count, n = int(pass_count), int(n)
     if 1.0 - confidence == 1.0:
-        # alpha rounds to 1.0: the requested tail is lost and the bounds collapse.
+        # alpha rounds to 1.0: the requested tail is lost.
         raise ValueError(f"confidence {confidence} is too close to 0 to compute an interval")
     if n < 0 or not 0 <= pass_count <= n:
         raise ValueError(f"need 0 <= pass_count <= n, got pass_count={pass_count}, n={n}")

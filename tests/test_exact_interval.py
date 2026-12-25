@@ -4,6 +4,7 @@ by enumeration. No expected value comes from the code under test."""
 from __future__ import annotations
 
 import math
+import numbers
 
 import pytest
 
@@ -167,12 +168,61 @@ def test_non_integer_counts_raise(args):
         clopper_pearson_interval(*args)
 
 
-def test_numpy_style_integral_counts_are_accepted():
-    class Count(int):
-        pass
-    assert clopper_pearson_interval(Count(0), Count(100), alternative="upper")[1] == pytest.approx(
-        1 - 0.05 ** (1 / 100), abs=1e-12
-    )
+class _Int8:
+    """A numbers.Integral that is not an int and wraps at 8 bits, the way a
+    NumPy int8 scalar does: _Int8(127) + 1 == -128."""
+
+    def __init__(self, value):
+        self.v = ((int(value) + 128) % 256) - 128
+
+    def __int__(self):
+        return self.v
+
+    __index__ = __int__
+
+    def __float__(self):
+        return float(self.v)
+
+    def __repr__(self):
+        return f"_Int8({self.v})"
+
+    def _wrap(self, other, op):
+        return _Int8(op(self.v, int(other)))
+
+    def __add__(self, o): return self._wrap(o, lambda a, b: a + b)
+    def __radd__(self, o): return self._wrap(o, lambda a, b: b + a)
+    def __sub__(self, o): return self._wrap(o, lambda a, b: a - b)
+    def __rsub__(self, o): return self._wrap(o, lambda a, b: b - a)
+    def __mul__(self, o): return self._wrap(o, lambda a, b: a * b)
+    def __rmul__(self, o): return self._wrap(o, lambda a, b: b * a)
+    def __truediv__(self, o): return self.v / float(o)
+    def __rtruediv__(self, o): return float(o) / self.v
+    def __neg__(self): return _Int8(-self.v)
+    def __eq__(self, o): return self.v == int(o)
+    def __lt__(self, o): return self.v < o
+    def __le__(self, o): return self.v <= o
+    def __gt__(self, o): return self.v > o
+    def __ge__(self, o): return self.v >= o
+    def __hash__(self): return hash(self.v)
+
+
+numbers.Integral.register(_Int8)
+
+
+def test_wrapping_integral_fixture_really_wraps():
+    assert isinstance(_Int8(1), numbers.Integral) and not isinstance(_Int8(1), int)
+    assert int(_Int8(127) + 1) == -128
+
+
+@pytest.mark.parametrize("k,n", [(0, 127), (5, 127), (127, 127), (3, 100)])
+@pytest.mark.parametrize("alternative", ["two-sided", "upper", "lower"])
+def test_non_int_integral_counts_match_plain_ints(k, n, alternative):
+    # Before int() normalisation, (0, 127) raised "math domain error":
+    # n - k + 1 wrapped to -128 inside the Beta quantile.
+    expected = clopper_pearson_interval(k, n, alternative=alternative)
+    got = clopper_pearson_interval(_Int8(k), _Int8(n), alternative=alternative)
+    assert got == expected
+    assert all(type(x) is float for x in got)
 
 
 @pytest.mark.parametrize("confidence", [1e-17, 1e-300])
