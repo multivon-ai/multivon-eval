@@ -93,8 +93,14 @@ def test_lowercase_lines_are_symmetric_and_never_a_win_against_the_tail(sep, tai
         t = tail.format(o=o, s=s)
         ra, rb = parse("a" + sep + t), parse("b" + sep + t)
         assert rb == SWAP[ra], (sep, t, ra, rb)
-        if o in t.split() or f"{o}:" in t or f"{o}," in t:
-            assert (ra, rb) == ("Error", "Error"), (sep, t, ra, rb)
+
+
+@pytest.mark.parametrize("sep", SEPARATORS)
+@pytest.mark.parametrize("tail", OPTION_TAILS)
+def test_lowercase_option_tails_are_errors_for_both_verdicts(sep, tail):
+    for o, s in (("a", "b"), ("b", "a")):
+        t = tail.format(o=o, s=s)
+        assert (parse("a" + sep + t), parse("b" + sep + t)) == ("Error", "Error"), (sep, t)
 
 
 @pytest.mark.parametrize("line", [
@@ -118,4 +124,26 @@ def test_lowercase_comparisons_are_errors(line):
     ("B - a tie on tone", "Error"),
 ])
 def test_reviewer_examples(line, expected):
+    assert parse(line) == expected
+
+
+# A capital at the start of a word whose next letter is not ASCII is a word,
+# not an option letter: judges that explain in German, Spanish, Portuguese or
+# French must not lose valid verdicts.
+@pytest.mark.parametrize("line,expected", [
+    ("A - Büro ist besser", "A"),
+    ("B - Büro ist besser", "B"),
+    ("B - Básico y claro", "B"),
+    ("A - Básico y claro", "A"),
+    ("A - Ação correta", "A"),
+    ("B - Ação correta", "B"),
+    ("b - España", "B"),
+    ("a - España", "A"),
+    ("B - Klar besser", "B"),
+    ("A - Klar besser", "A"),
+    ("É - A", "Error"),
+    ("A - était B", "Error"),
+    ("B - était A", "Error"),
+])
+def test_non_ascii_words_are_not_option_letters(line, expected):
     assert parse(line) == expected

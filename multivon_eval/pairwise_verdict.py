@@ -21,10 +21,12 @@ _VERDICT = re.compile(
 # verdict, so the lowercase article in "B - a clearer answer" does not count;
 # after a lowercase verdict both cases count. The price: "B. A clearer
 # answer." is an error, and so is "A. A clearer answer."; the prompt asks
-# for the letter alone. An earlier rule that guessed the article from the
-# next word gave wrong winners for any verb missing from its word list.
-_UPPER = re.compile(r"(?<![A-Za-z])[AB](?![A-Za-z])")
-_ANY_CASE = re.compile(r"(?<![A-Za-z])[ABab](?![A-Za-z])")
+# for the letter alone. "Letter" means any Unicode letter, so the A in
+# "Ação" or the B in "Büro" is part of a word. An earlier rule that
+# guessed the article from the next word gave wrong winners for any verb
+# missing from its word list.
+_UPPER = re.compile(r"(?<![^\W\d_])[AB](?![^\W\d_])")
+_ANY_CASE = re.compile(r"(?<![^\W\d_])[ABab](?![^\W\d_])")
 _TIE = re.compile(r"\btie\b", re.IGNORECASE)
 
 

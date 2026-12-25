@@ -19,7 +19,9 @@
   case of the verdict, so the lowercase article in "B - a clearer answer"
   does not; after a lowercase verdict both cases count, so "a, b are
   equal" is an error. The capital article counts as a letter: "B. A
-  clearer answer." and "A. A clearer answer." are both errors. An A or B
+  clearer answer." and "A. A clearer answer." are both errors. A capital
+  that starts a word, including one whose next letter is not ASCII
+  ("B - Büro ist besser", "A - Ação correta"), is not an option letter. An A or B
   line that mentions a tie ("A - not a tie") is an error. Anything else
   is an error, not a verdict. Replies such as "B is better" that the old
   rule read correctly now count as errors; the prompt asks for the letter
