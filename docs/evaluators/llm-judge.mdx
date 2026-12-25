@@ -479,6 +479,8 @@ GEval(
 
 GEval is the only evaluator that uses a numeric score directly from the judge rather than QAG aggregation.
 
+A run whose reply has no usable score (no JSON object, no `score` field, or a non-numeric, NaN or infinite score) is UNKNOWN: it is excluded from the average and disclosed in the reason, not counted as 0.0. If no run has a usable score, or more than half of the runs do not, the case is routed to `JUDGE_ERROR`.
+
 ## CheckEvaluator
 
 The fastest way to add a quality check. You write a plain-English criterion; `CheckEvaluator` auto-generates specific yes/no questions from it and scores with QAG. No need to pick an evaluator class or write questions manually.

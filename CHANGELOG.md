@@ -4,6 +4,26 @@ All notable changes to `multivon-eval`. The format follows [Keep a Changelog](ht
 
 ## [Unreleased]
 
+### `GEval` scored judge replies with no usable score as 0.0 (and NaN as 1.0)
+
+- Correction: `GEval` counted every run whose judge reply had no usable
+  score as a 0.0 vote: no JSON, no `score` field, a non-numeric score, or
+  any judge exception other than `JudgeUnavailable`. With the default
+  `runs=2`, one valid 0.9 and one unparseable reply averaged to 0.45 and
+  failed a 0.7 threshold. A `reason` containing `}` truncated the lazy
+  `\{.*?\}` match, so `{"score": 0.8, "reason": "fills the {product}
+  template"}` also scored 0.0. `{"score": NaN}` scored 1.0 and passed,
+  because `max(0.0, min(1.0, nan))` is 1.0.
+  `GEval` now follows the `_qag_eval` policy. A run with no usable score
+  (missing, non-numeric, boolean, NaN or infinite) is UNKNOWN: it is left
+  out of the average and the reason says so. If no run is usable, or more
+  than half are not, it raises `JudgeUnavailable`, so `suite.run()`
+  reports `JUDGE_ERROR`. Other judge exceptions propagate to
+  `EVALUATOR_ERROR` instead of becoming a 0.0 vote. Replies are parsed
+  with `json.JSONDecoder.raw_decode`, so braces inside `reason` no longer
+  break parsing. Valid scores are averaged and clamped to [0, 1] as
+  before. Tests: `tests/test_geval_unparseable.py`.
+
 ### `bayesian_interval` above n = 100 uses exact Beta quantiles
 
 - Correction: for n > 100, `bayesian_interval` used a normal approximation
