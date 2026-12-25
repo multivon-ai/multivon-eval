@@ -1,0 +1,98 @@
+---
+title: "How many cases do you need to catch a 5-point drop?"
+description: Plan a regression suite's size with runs_needed, and why the min_detectable_effect figure is optimistic at high pass rates.
+---
+
+Your suite passes 90% of cases today. A prompt change ships, the next run passes 85%, and nothing in CI turns red. Whether that is a regression or noise depends on how many cases each run had. This page works the numbers for one common setup and shows where the library's shortcut figure is too optimistic.
+
+Every number below comes from the commands on this page, run against `multivon-eval` main on 2026-12-24.
+
+## The question, stated as a test
+
+Two runs, one per version, `n` cases each. The old version passes with probability 0.90, the new one with 0.85. You want a two-sided test at alpha 0.05 to flag the drop 80% of the time (80% power).
+
+`runs_needed()` answers that with the standard two-proportion sample size formula. It is written for an improvement from `baseline` to `baseline + delta`, and the formula is symmetric in the two rates, so a drop from 0.90 to 0.85 is the same calculation as a rise from 0.85 to 0.90:
+
+```python
+from multivon_eval import runs_needed
+
+print(runs_needed(delta=0.05, baseline=0.85))  # 0.85 vs 0.90
+print(runs_needed(delta=0.10, baseline=0.80))  # 0.80 vs 0.90
+print(runs_needed(delta=0.05, baseline=0.70))  # 0.70 vs 0.75
+```
+
+```
+683
+197
+1248
+```
+
+So catching a 5-point drop from 90% takes about 683 cases per version. A 10-point drop takes 197. The same 5 points in the middle of the range (70% to 75%) takes 1,248, because pass/fail outcomes are noisier near 50%.
+
+To check that 683 is right, compute the power of the test directly instead of trusting the formula. The function below sums over every possible pair of outcomes (x passes out of n for the old version, y for the new one) and adds up the probability of the pairs where the pooled two-proportion z-test rejects:
+
+```python
+import math
+from statistics import NormalDist
+
+Z_CRIT = NormalDist().inv_cdf(0.975)  # two-sided alpha 0.05
+
+def z_test_power(n, p1, p2, z_crit=Z_CRIT):
+    pmf = lambda p: [math.comb(n, k) * p**k * (1 - p) ** (n - k) for k in range(n + 1)]
+    a, b = pmf(p1), pmf(p2)
+    power = 0.0
+    for x in range(n + 1):
+        for y in range(n + 1):
+            pool = (x + y) / (2 * n)
+            se = math.sqrt(pool * (1 - pool) * 2 / n)
+            if se > 0 and abs(x - y) / n / se > z_crit:
+                power += a[x] * b[y]
+    return power
+
+print(round(z_test_power(683, 0.90, 0.85), 3))
+```
+
+```
+0.801
+```
+
+At n = 683 the test catches the drop 80.1% of the time. The `runs_needed` figure holds.
+
+## The shortcut figure is optimistic at 90%
+
+`min_detectable_effect(n)` runs the calculation the other way: given `n`, the smallest change you can detect. The report's `min_detectable_regression` and the small-suite power warning are built on it. It approximates both versions' variance with the baseline's, `2p(1-p)/n`. At a 90% baseline that is too small, because the variance grows as the rate falls toward 50%, so the figure it prints is smaller than the drop you can actually detect.
+
+Run both side by side (this uses `z_test_power` from above; the n = 500 row takes a few seconds):
+
+```python
+from multivon_eval import min_detectable_effect
+
+for n in (20, 50, 100, 200, 500):
+    mde = min_detectable_effect(n, baseline=0.90)
+    power = z_test_power(n, 0.90, 0.90 - mde)
+    real = next(d for d in range(1, 91) if z_test_power(n, 0.90, 0.90 - d / 100) >= 0.80)
+    print(f"n={n:<4} printed {mde * 100:.1f}pp  power at that drop {power:.2f}  80% power needs {real}pp")
+```
+
+```
+n=20   printed 26.6pp  power at that drop 0.53  80% power needs 38pp
+n=50   printed 16.8pp  power at that drop 0.61  80% power needs 23pp
+n=100  printed 11.9pp  power at that drop 0.65  80% power needs 15pp
+n=200  printed 8.4pp  power at that drop 0.68  80% power needs 10pp
+n=500  printed 5.3pp  power at that drop 0.72  80% power needs 6pp
+```
+
+At every n tried, a drop of the printed size is caught 53% to 72% of the time, not 80%. A 100-case suite at 90% prints about 12 points; the drop it catches 80% of the time is about 15. Read the printed figure as a lower bound on what you can detect. Until the approximation changes in the library, plan with `runs_needed()` and set `baseline` to the lower of the two rates.
+
+## What these numbers assume
+
+- **Two independent samples.** The formula and the check above treat the two runs as unrelated draws. When both versions run on the same cases, a paired test (McNemar's, or an exact sign test on the cases that changed) uses that pairing and can need fewer cases. This page does not compute the paired figure.
+- **Small n is approximate.** At n = 20 and a 90% pass rate, the z-test above rejects 3.9% of the time when nothing changed (`z_test_power(20, 0.90, 0.90)`), not 5%. With very few cases no two-sided test at alpha 0.05 can reject at all: 3 passes out of 3 against 0 out of 3 gives Fisher's exact p = 0.1. Treat any figure below a few dozen cases as a rough guide.
+- **One case, one outcome.** If you run each case several times (`--runs N`), the runs of one case are not independent; count cases, not runs.
+- **The rates are guesses.** The answer moves with the baseline you assume. Use the pass rate from your last few runs, not a hoped-for one.
+
+## A rule for planning
+
+Decide the smallest drop you would act on, read the baseline from your recent runs, and call `runs_needed(delta=drop, baseline=current - drop)`. If the answer is more cases than you have, either accept that the suite only catches larger drops (and say so where the result is reported) or add cases before trusting a "no regression" verdict.
+
+See [Statistical rigor](/guides/statistical-rigor) for the confidence intervals and significance tests the reports print.
