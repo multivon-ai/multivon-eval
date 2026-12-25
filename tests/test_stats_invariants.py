@@ -302,3 +302,81 @@ def test_bootstrap_docstring_zero_width_claim():
     assert lo == pytest.approx(5 / (5 + NormalDist().inv_cdf(0.975) ** 2), abs=1e-12)
     assert hi == 1.0
     assert round(0.9 ** 5, 2) == 0.59 and round(0.9 ** 10, 2) == 0.35
+
+
+
+# --- Bayesian credible interval above n = 100 (E17) -------------------------
+# bayesian_interval uses the Beta(k + 1, n - k + 1) posterior. At k = 0 the
+# posterior is Beta(1, n + 1) with CDF 1 - (1 - x)**(n + 1), and at k = n it is
+# Beta(n + 1, 1) with CDF x**(n + 1), so both quantiles have closed forms.
+def _beta_q_k0(q, n):
+    return 1 - (1 - q) ** (1 / (n + 1))
+
+
+def _beta_q_kn(q, n):
+    return q ** (1 / (n + 1))
+
+
+@pytest.mark.parametrize("n", [1, 5, 30, 101, 1000, 100000])
+@pytest.mark.parametrize("q", [0.005, 0.025, 0.5, 0.975, 0.995])
+def test_beta_ppf_matches_closed_form_at_zero_and_all_passes(n, q):
+    from multivon_eval.beta_quantile import beta_ppf
+
+    assert beta_ppf(q, 1, n + 1) == pytest.approx(_beta_q_k0(q, n), abs=1e-12)
+    assert beta_ppf(q, n + 1, 1) == pytest.approx(_beta_q_kn(q, n), abs=1e-12)
+
+
+@pytest.mark.parametrize("n", [101, 150, 1000])
+def test_bayesian_interval_above_100_at_zero_and_all_passes(n):
+    from multivon_eval.experiments import bayesian_interval
+
+    lo, hi = bayesian_interval(0, n)
+    assert lo == pytest.approx(_beta_q_k0(0.025, n), abs=6e-5)
+    assert hi == pytest.approx(_beta_q_k0(0.975, n), abs=6e-5)
+    lo, hi = bayesian_interval(n, n)
+    assert lo == pytest.approx(_beta_q_kn(0.025, n), abs=6e-5)
+    assert hi == pytest.approx(_beta_q_kn(0.975, n), abs=6e-5)
+
+
+def test_bayesian_interval_101_matches_backlog_reference():
+    # E17 done-when: 0/101 upper within 1e-3 of 0.0355 and 101/101 lower within
+    # 1e-3 of 0.9645. The normal approximation gave 0.0286 and 0.9714.
+    from multivon_eval.experiments import bayesian_interval
+
+    assert bayesian_interval(0, 101)[1] == pytest.approx(0.0355, abs=1e-3)
+    assert bayesian_interval(101, 101)[0] == pytest.approx(0.9645, abs=1e-3)
+
+
+# SciPy 1.17.1 scipy.stats.beta.ppf(q, k + 1, n - k + 1), q = 0.025 and 0.975.
+@pytest.mark.parametrize(
+    "k,n,lo,hi",
+    [
+        (50, 101, 0.3993449352, 0.5911249708),
+        (1, 150, 0.001608079229, 0.03634455463),
+        (3, 200, 0.005448193288, 0.0429964052),
+        (500, 1000, 0.4690631399, 0.5309368601),
+        (990, 1000, 0.981704975, 0.9945019164),
+    ],
+)
+def test_bayesian_interval_above_100_matches_scipy(k, n, lo, hi):
+    from multivon_eval.beta_quantile import beta_ppf
+    from multivon_eval.experiments import bayesian_interval
+
+    assert beta_ppf(0.025, k + 1, n - k + 1) == pytest.approx(lo, rel=1e-8)
+    assert beta_ppf(0.975, k + 1, n - k + 1) == pytest.approx(hi, rel=1e-8)
+    got = bayesian_interval(k, n)
+    assert got[0] == pytest.approx(lo, abs=6e-5)
+    assert got[1] == pytest.approx(hi, abs=6e-5)
+
+
+def test_bayesian_interval_above_100_is_mirror_symmetric():
+    # Beta(a, b) and Beta(b, a) are mirror images, so the interval for k
+    # passes is 1 minus the interval for n - k passes, reversed.
+    from multivon_eval.experiments import bayesian_interval
+
+    for n in (101, 257, 1000):
+        for k in range(0, n + 1, max(1, n // 20)):
+            lo, hi = bayesian_interval(k, n)
+            mlo, mhi = bayesian_interval(n - k, n)
+            assert lo == pytest.approx(1 - mhi, abs=1.01e-4)
+            assert hi == pytest.approx(1 - mlo, abs=1.01e-4)

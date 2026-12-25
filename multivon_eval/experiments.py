@@ -527,8 +527,8 @@ def bayesian_interval(
     Beta(pass_count + 1, n - pass_count + 1). Returns the central credible
     interval at the given confidence level.
 
-    For n > 100 uses a normal approximation to the Beta posterior.
-    For n ≤ 100 uses exact Gamma-ratio sampling (no scipy required).
+    For n > 100 computes the exact Beta quantiles (no scipy required).
+    For n ≤ 100 uses Gamma-ratio sampling (Monte Carlo, seeded).
 
     Bayesian CIs have a direct interpretation: "there is a 95% probability the
     true pass rate is in [lo, hi]", conditional on the data and prior. Use
@@ -556,12 +556,13 @@ def bayesian_interval(
     half = (1 - confidence) / 2
 
     if n > 100:
-        # Normal approximation to Beta(a, b_param)
-        mean = a / (a + b_param)
-        var = a * b_param / ((a + b_param) ** 2 * (a + b_param + 1))
-        z = _norm_ppf(1 - half)
-        sd = math.sqrt(var)
-        return (max(0.0, round(mean - z * sd, 4)), min(1.0, round(mean + z * sd, 4)))
+        # Exact Beta quantiles. A normal approximation here was too narrow near
+        # 0 and 1 (0/101 gave an upper bound of 0.0286; exact is 0.0355).
+        from .beta_quantile import beta_ppf
+        return (
+            round(beta_ppf(half, a, b_param), 4),
+            round(beta_ppf(1 - half, a, b_param), 4),
+        )
 
     # Exact: Beta(a, b) = Gamma(a) / (Gamma(a) + Gamma(b))
     # Gamma(k, 1) = -sum_{i=1}^{k} log(U_i) for k iid Uniform samples
