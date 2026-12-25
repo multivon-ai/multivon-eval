@@ -94,6 +94,25 @@ def test_non_md_file_in_fragments_dir_is_refused(tmp_path, name, capsys):
     assert (root / "changelog.d" / "x.md").exists()
 
 
+@pytest.mark.parametrize("broken", [False, True])
+def test_symlinked_fragment_is_refused(tmp_path, capsys, broken):
+    # A link could pull a file from outside changelog.d/ into the changelog and
+    # then unlink it; a broken link must not be told to rename itself.
+    root = _repo(tmp_path, "", {"x.md": "### X\n\n- x\n"})
+    target = tmp_path / "outside.md"
+    if not broken:
+        target.write_text("### Outside\n\n- o\n", encoding="utf-8")
+    (root / "changelog.d" / "link.md").symlink_to(target)
+    before = (root / "CHANGELOG.md").read_text(encoding="utf-8")
+    assert fc.main(["--check", "--root", str(root)]) == 1
+    err = capsys.readouterr().err
+    assert "link.md: is a symlink" in err
+    assert "name it" not in err
+    assert fc.main(["0.20.2", "2026-12-22", "--root", str(root)]) == 1
+    assert (root / "CHANGELOG.md").read_text(encoding="utf-8") == before
+    assert target.exists() is not broken
+
+
 def test_missing_fragments_dir_is_refused(tmp_path, capsys):
     root = _repo(tmp_path, "### Legacy\n\n- l\n\n", {})
     shutil.rmtree(root / "changelog.d")

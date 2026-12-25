@@ -42,7 +42,9 @@ def fragment_paths(fragments_dir: Path) -> tuple[list[Path], list[str]]:
     for p in sorted(fragments_dir.iterdir()):
         if p.name == "README.md":
             continue
-        if p.is_file() and p.suffix == ".md":
+        if p.is_symlink():
+            problems.append(f"{p.name}: is a symlink; commit the fragment as a file")
+        elif p.is_file() and p.suffix == ".md":
             paths.append(p)
         else:
             problems.append(f"{p.name}: not a fragment; name it <topic>.md")
