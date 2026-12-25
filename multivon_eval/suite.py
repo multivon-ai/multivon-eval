@@ -755,6 +755,7 @@ class EvalSuite:
         from .result import PairwiseReport, PairwiseResult
         from .judge import resolve_judge
         from .evaluators.llm_judge import _call
+        from .pairwise_verdict import parse_pairwise_verdict as _parse_pairwise_verdict
 
         resolved = resolve_judge(judge)
         results: list[PairwiseResult] = []
@@ -777,18 +778,14 @@ class EvalSuite:
                 "Which response is better? Reply with ONLY 'A', 'B', or 'Tie' on the "
                 "first line, then a brief explanation on the next line."
             )
+            # A failed or unreadable judge call is "Error", never "Tie": a tie is
+            # a verdict, and counting failures as ties hides them.
             try:
                 raw = _call(prompt, resolved, max_tokens=200)
-                first_line = raw.strip().split("\n")[0].strip().upper()
-                if first_line.startswith("A"):
-                    winner = "A"
-                elif first_line.startswith("B"):
-                    winner = "B"
-                else:
-                    winner = "Tie"
+                winner = _parse_pairwise_verdict(raw)
                 reason = raw.strip()
             except Exception as e:
-                winner = "Tie"
+                winner = "Error"
                 reason = f"[Judge error: {e}]"
 
             results.append(PairwiseResult(
@@ -808,6 +805,14 @@ class EvalSuite:
 
         if verbose:
             print(report)
+        if report.total and report.errors == report.total:
+            import warnings
+            warnings.warn(
+                f"run_pairwise: all {report.total} judge calls failed or gave no "
+                f"verdict; the report holds no comparison. First error: "
+                f"{report.results[0].reason[:200]}",
+                RuntimeWarning, stacklevel=2,
+            )
 
         return report
 
