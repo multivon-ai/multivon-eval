@@ -14,7 +14,7 @@ from typing import Literal
 
 from .case import EvalCase
 from .evaluators.base import Evaluator
-from .judge import JudgeConfig, resolve_judge
+from .judge import JudgeConfig, get_global_judge, resolve_judge
 from .hardness import HardnessReport, validate_adversarial_cases  # noqa: F401
 
 
@@ -619,8 +619,15 @@ def generate_adversarial_cases(
         f"Each line must be a valid JSON object."
     )
 
+    # resolve() turns an unset temperature into 0.0, so decide before it
+    # whether the user asked for one; 0.7 (for varied cases) only if not.
+    requested = judge.temperature if judge is not None else None
+    if requested is None:
+        requested = get_global_judge().temperature
     resolved = resolve_judge(judge)
-    response_text = _call_judge_raw(resolved, full_prompt)
+    response_text = _call_judge_raw(
+        resolved, full_prompt, temperature=0.7 if requested is None else requested,
+    )
 
     cases: list[EvalCase] = []
     for line in response_text.strip().split("\n"):
@@ -656,12 +663,14 @@ def generate_adversarial_cases(
 
 
 
-def _call_judge_raw(judge_cfg: JudgeConfig, prompt: str) -> str:
+def _call_judge_raw(judge_cfg: JudgeConfig, prompt: str, *, temperature: float = 0.7) -> str:
     """Synchronously call the judge with a raw prompt, return the text.
 
     Routed through whatever provider adapter the JudgeConfig points at.
     Uses the adapters' chat-style API; raises ImportError with an install
-    hint if no adapter is installed.
+    hint if no adapter is installed. ``temperature`` is sent to Anthropic and
+    OpenAI chat models that accept one. Google calls send none; ollama and
+    litellm calls use the resolved judge config's temperature.
     """
     if judge_cfg.provider == "anthropic":
         try:
@@ -673,7 +682,7 @@ def _call_judge_raw(judge_cfg: JudgeConfig, prompt: str) -> str:
         client = anthropic.Anthropic()
         from ._anthropic_compat import require_text, temperature_kwargs
 
-        kw_t = temperature_kwargs(judge_cfg.model, judge_cfg.temperature or 0.7)  # higher temp for diversity where allowed
+        kw_t = temperature_kwargs(judge_cfg.model, temperature)
         resp = client.messages.create(
             model=judge_cfg.model,
             max_tokens=4000,
@@ -693,7 +702,7 @@ def _call_judge_raw(judge_cfg: JudgeConfig, prompt: str) -> str:
         # Detect reasoning models that need max_completion_tokens
         model = judge_cfg.model
         is_reasoning = any(model.startswith(p) for p in ("gpt-5", "o1", "o3"))
-        kw = {"max_completion_tokens": 4000} if is_reasoning else {"max_tokens": 4000, "temperature": 0.7}
+        kw = {"max_completion_tokens": 4000} if is_reasoning else {"max_tokens": 4000, "temperature": temperature}
         resp = client.chat.completions.create(
             model=model,
             messages=[{"role": "user", "content": prompt}],
