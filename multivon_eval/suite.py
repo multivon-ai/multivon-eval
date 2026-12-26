@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, Any, Callable, Awaitable
 from .case import EvalCase
 from .trials import attach_trial, capture_case
 from .exceptions import JudgeUnavailable
+from .experiments import wilson_interval
 from .dependencies import finish_lock
 from .execution_evidence import execution_snapshot
 from .execution_controls import gather_owned
@@ -940,6 +941,11 @@ class EvalSuite:
 
         Returns:
             CalibrationResult with per-evaluator and overall accuracy metrics.
+            Each ``by_evaluator`` row carries ``n`` (pairs the evaluator did
+            not skip) and a 95% Wilson interval on agreement
+            (``agreement_low``, ``agreement_high``), which assumes the
+            labeled pairs are independent. The overall figures pool every
+            evaluator's decisions and have no interval.
 
         Example:
             result = suite.calibrate([
@@ -980,8 +986,15 @@ class EvalSuite:
             _prec = c["tp"] / (c["tp"] + c["fp"]) if (c["tp"] + c["fp"]) > 0 else 0.0
             _rec = c["tp"] / (c["tp"] + c["fn"]) if (c["tp"] + c["fn"]) > 0 else 0.0
             _f1 = 2 * _prec * _rec / (_prec + _rec) if (_prec + _rec) > 0 else 0.0
+            # One decision per labeled pair, so the pairs are the trials. The
+            # pooled agreement above mixes evaluators judging the same pair,
+            # which are not independent, so it gets no interval.
+            _low, _high = wilson_interval(c["tp"] + c["tn"], _total)
             ev_stats[ev_name] = {
+                "n": _total,
                 "agreement": round(_agr, 4),
+                "agreement_low": round(_low, 4),
+                "agreement_high": round(_high, 4),
                 "precision": round(_prec, 4),
                 "recall": round(_rec, 4),
                 "f1": round(_f1, 4),

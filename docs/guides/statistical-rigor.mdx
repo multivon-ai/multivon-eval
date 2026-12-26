@@ -250,9 +250,13 @@ Judge Calibration — 50 labeled cases
   Recall:     91.0%
   F1 Score:   87.4%
   By evaluator:
-    faithfulness: agreement=90.0%  F1=89.0%
-    relevance:    agreement=82.0%  F1=80.0%
+    faithfulness: agreement=90.0% (95% CI 78.6%-95.7%, n=50)  F1=89.0%
+    relevance: agreement=82.0% (95% CI 69.2%-90.2%, n=50)  F1=80.0%
 ```
+
+Each evaluator line carries its n and a 95% Wilson interval on agreement,
+which assumes the labeled pairs are independent. The overall lines pool every
+evaluator's decisions on the same pairs, so they have no interval.
 
 **Interpreting the results:**
 
