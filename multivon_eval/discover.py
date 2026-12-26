@@ -1623,7 +1623,8 @@ def _call_judge(judge_cfg: JudgeConfig, system: str, user: str) -> str:
 
     if judge_cfg.provider == "openai":
         import openai
-        client = openai.OpenAI()
+        from .judge import _openai_client_kwargs
+        client = openai.OpenAI(**_openai_client_kwargs(judge_cfg, timeout=False))
         kw: dict[str, Any] = {}
         is_reasoning = any(judge_cfg.model.startswith(p) for p in ("gpt-5", "o1", "o3"))
         if is_reasoning:
