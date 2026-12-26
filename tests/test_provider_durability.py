@@ -73,11 +73,18 @@ def test_journal_rejects_changed_storage_identity(tmp_path):
 def _google_http_module():
     # google-genai 3.x depends on httpx2 (a fork of httpx) and imports httpx only
     # when it happens to be installed; 1.x uses httpx. Mock with the module the
-    # installed SDK uses, as the anthropic test above does.
+    # installed SDK uses, as the anthropic test above does. When both are
+    # installed, 2.x picks httpx unless GOOGLE_GENAI_HTTP_CLIENT says otherwise,
+    # so ask the SDK's own backend choice where it has one: an httpx2 mock
+    # response handed to an httpx client fails httpx's stream type assertion.
     pytest.importorskip('google.genai')
     import importlib
     module = importlib.import_module('google.genai._api_client')
-    http = getattr(module, 'httpx2', None) or getattr(module, 'httpx', None)
+    choose = getattr(module, '_get_http_client_backend', None)
+    if choose is not None:
+        http = getattr(module, choose(), None)
+    else:
+        http = getattr(module, 'httpx2', None) or getattr(module, 'httpx', None)
     if http is None:
         pytest.fail('google.genai._api_client exposes neither httpx2 nor httpx')
     return http
