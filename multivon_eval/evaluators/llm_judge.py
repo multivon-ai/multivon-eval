@@ -32,7 +32,8 @@ from ..calibration import calibrated_threshold as _calibrated_threshold
 # budget on hidden reasoning BEFORE emitting the QAG verdict. The small
 # per-call caps below (100 for yes/no, 512 for claim extraction) are ample for
 # a plain-text judge but truncate a reasoning judge mid-think, yielding an empty
-# verdict — this drove a 47% error rate in a strong-judge (gpt-5.5) ablation.
+# verdict. An early gpt-5.5 ablation saw a 47% error rate from this; its n and
+# interval were not recorded in this repo, so treat the figure as anecdotal.
 # We floor the effective ceiling for reasoning judges so there is room for both
 # the reasoning and the verdict. Non-reasoning judges are byte-identical: their
 # caps are already at/above nothing we raise, so the per-call value passes
