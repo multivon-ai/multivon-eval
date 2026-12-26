@@ -58,6 +58,7 @@ def test_format_context_block_skips_falsy_chunks_in_list():
 def _stub_anthropic_response(text: str) -> Any:
     resp = MagicMock()
     block = MagicMock()
+    block.type = "text"
     block.text = text
     resp.content = [block]
     return resp

@@ -154,10 +154,9 @@ It has no demonstrated diagnostic advantage for legal, medical or financial work
 These legacy adapters make direct SDK calls. They do not yet provide complete
 request/usage capture, reliable billing reconciliation, media content identity,
 or the full `JudgeConfig` cache/retry/timeout behavior of other judge paths.
-The Anthropic adapter uses the SDK's
-[documented sampling-parameter migration](https://github.com/anthropics/anthropic-sdk-python/blob/main/MIGRATION.md)
-and honors the configured request timeout. It sends the resolved temperature
-through `extra_body`; models that reject that setting return a judge error.
+The Anthropic adapter honors the configured request timeout. It sends no sampling parameters, so
+Anthropic vision judges sample with the provider default (see the
+[judge configuration warning](/evaluators/llm-judge#configuration)).
 Successful parsing is not a measurement of judge correctness. Retain native
 execution logs and validate providers separately before relying on a workflow.
 

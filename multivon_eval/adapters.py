@@ -361,19 +361,14 @@ class AnthropicAdapter(ModelAdapter):
     def _supports_temperature(self) -> bool:
         """Whether this model accepts the ``temperature`` parameter.
 
-        Anthropic's reasoning-tier models (claude-opus-4-7 and the
-        claude-opus-5+ family) reject ``temperature`` with a 400. We omit
-        the field for those models and let the SDK use the model's default
-        (no determinism guarantee). Older models
-        (claude-3, claude-3-5, claude-haiku-4, claude-sonnet-4, claude-opus-3)
-        still accept and honour temperature, so we keep it for them.
-
-        Detection is name-prefix-based — covers ``claude-opus-4-7``,
-        ``claude-opus-4-7-20251101``, ``claude-opus-5``, ``claude-opus-5-1``,
-        etc. without listing every dated variant.
+        False on the ``anthropic`` SDK 2.x (API version 2026-10-21 rejects
+        ``temperature`` on every model) and for Claude 4.7 and later models,
+        which accept only the default; see ``_anthropic_compat``. The model
+        then samples with its default (no determinism guarantee).
         """
-        m = (self.model or "").lower()
-        return not (m.startswith("claude-opus-4-7") or m.startswith("claude-opus-5"))
+        from ._anthropic_compat import accepts_temperature
+
+        return accepts_temperature(self.model)
 
     def _build_messages(self, input: str) -> list[dict[str, str]]:
         return [{"role": "user", "content": input}]
@@ -390,8 +385,13 @@ class AnthropicAdapter(ModelAdapter):
             max_tokens=self._max_tokens,
             **self._extra,
         )
-        if self._supports_temperature():
-            kwargs["extra_body"] = {**kwargs.get("extra_body", {}), "temperature": self._temperature}
+        from ._anthropic_compat import temperature_kwargs
+
+        t = temperature_kwargs(self.model, self._temperature)
+        if "extra_body" in t:
+            kwargs["extra_body"] = {**kwargs.get("extra_body", {}), **t["extra_body"]}
+        elif t:
+            kwargs.update(t)
         if system:
             kwargs["system"] = system
         return kwargs
@@ -401,7 +401,9 @@ class AnthropicAdapter(ModelAdapter):
         client = self._get_client()
         kwargs = self._build_kwargs(self._build_messages(input), self._system_prompt)
         response = client.messages.create(**kwargs)
-        return response.content[0].text
+        from ._anthropic_compat import response_text
+
+        return response_text(response)
 
     @observe_provider("anthropic", "target")
     def _call_with_case(self, case: "EvalCase") -> str:
@@ -422,4 +424,6 @@ class AnthropicAdapter(ModelAdapter):
 
         kwargs = self._build_kwargs(self._build_messages(case.input), system)
         response = client.messages.create(**kwargs)
-        return response.content[0].text
+        from ._anthropic_compat import response_text
+
+        return response_text(response)

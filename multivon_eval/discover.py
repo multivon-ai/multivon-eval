@@ -1608,20 +1608,18 @@ def _call_judge(judge_cfg: JudgeConfig, system: str, user: str) -> str:
     if judge_cfg.provider == "anthropic":
         import anthropic
         client = anthropic.Anthropic()
-        # Anthropic reasoning-tier models (claude-opus-4-7+, claude-opus-5+)
-        # reject the temperature parameter with a 400. Omit for those.
-        m = (judge_cfg.model or "").lower()
-        omit_temp = m.startswith("claude-opus-4-7") or m.startswith("claude-opus-5")
+        # Claude 4.7+ models and the anthropic SDK 2.x reject temperature; see _anthropic_compat.
+        from ._anthropic_compat import require_text, temperature_kwargs
+
         kwargs: dict = dict(
             model=judge_cfg.model,
             max_tokens=2048,
             system=system,
             messages=[{"role": "user", "content": user}],
         )
-        if not omit_temp:
-            kwargs["temperature"] = 0.2
+        kwargs.update(temperature_kwargs(judge_cfg.model or "", 0.2))
         resp = client.messages.create(**kwargs)
-        return resp.content[0].text
+        return require_text(resp, model=judge_cfg.model, max_tokens=2048)
 
     if judge_cfg.provider == "openai":
         import openai

@@ -17,6 +17,13 @@ import pytest
 from multivon_eval.adapters import AnthropicAdapter
 
 
+@pytest.fixture(autouse=True)
+def _sdk_1x(monkeypatch):
+    """These tests cover the model-name rule, which applies on the anthropic SDK 1.x.
+    On 2.x no model accepts temperature (tests/test_anthropic_sdk2_compat.py)."""
+    monkeypatch.setattr("multivon_eval._anthropic_compat.sdk_major", lambda: 1)
+
+
 def _make(model: str) -> AnthropicAdapter:
     return AnthropicAdapter(model=model, client=MagicMock())
 
@@ -111,7 +118,7 @@ def test_call_sends_no_temperature_for_opus_4_7():
     a client.messages.create() call with no `temperature` kwarg."""
     client = MagicMock()
     fake_response = MagicMock()
-    fake_response.content = [MagicMock(text="ok")]
+    fake_response.content = [MagicMock(type="text", text="ok")]
     client.messages.create.return_value = fake_response
 
     a = AnthropicAdapter(model="claude-opus-4-7", client=client)
@@ -129,7 +136,7 @@ def test_call_sends_temperature_for_haiku():
     """Sanity: non-reasoning models still get temperature."""
     client = MagicMock()
     fake_response = MagicMock()
-    fake_response.content = [MagicMock(text="ok")]
+    fake_response.content = [MagicMock(type="text", text="ok")]
     client.messages.create.return_value = fake_response
 
     a = AnthropicAdapter(model="claude-haiku-4-5", client=client, temperature=0.3)
