@@ -94,7 +94,7 @@ At every n tried, a drop of the printed size is caught 53% to 72% of the time, n
 ## What these numbers assume
 
 - **Two independent samples.** The formula and the check above treat the two runs as unrelated draws. When both versions run on the same cases, a paired test (McNemar's, or an exact sign test on the cases that changed) uses that pairing and can need fewer cases. This page does not compute the paired figure.
-- **Small n is approximate.** At n = 20 and a 90% pass rate, the z-test above rejects 3.9% of the time when nothing changed (`z_test_power(20, 0.90, 0.90)`), not 5%. With very few cases no two-sided test at alpha 0.05 can reject at all: 3 passes out of 3 against 0 out of 3 gives Fisher's exact p = 0.1. Treat any figure below a few dozen cases as a rough guide.
+- **Small n is approximate.** At n = 20 and a 90% pass rate, the z-test above rejects 3.9% of the time when nothing changed (`z_test_power(20, 0.90, 0.90)`), not 5%. With very few cases the tests stop agreeing: 3 passes out of 3 against 0 out of 3 gives Fisher's exact p = 0.1, so Fisher cannot reject, while the z-test above gives z = 2.45 and does. Treat any figure below a few dozen cases as a rough guide.
 - **One case, one outcome.** If you run each case several times (`--runs N`), the runs of one case are not independent; count cases, not runs.
 - **The rates are guesses.** The answer moves with the baseline you assume. Use the pass rate from your last few runs, not a hoped-for one.
 
