@@ -30,10 +30,12 @@ CI equivalent: `python3 -m pytest tests/ --ignore=tests/test_integrations_live.p
   measurement is an aggregate estimate (a rate, mean, percentile or
   difference between runs) over evaluation cases or repeated trials. A single
   case's score is an observation and a plain count is the n; neither needs an
-  interval. A proportion such as a pass rate has a Wilson interval even at
-  n = 1. If no interval can be computed (for example the mean of a continuous
-  score from one case), report the value, its n, and the interval as
-  `UNKNOWN`. At n = 0, report n = 0 and no estimate.
+  interval. A proportion over independent cases, such as a pass rate, has a
+  Wilson interval even at n = 1. Trials of the same case are correlated, so
+  resample cases, not trials (the cluster bootstrap in `passk.py`). If no
+  interval can be computed (for example the mean of a continuous score from
+  one case), report the value, its n, and the interval as `UNKNOWN`. At
+  n = 0, report n = 0 and no estimate.
 - Commit identity: `Multivon <hello@multivon.ai>`. No `Co-Authored-By`
   trailers.
 - For a behavior change, add a fragment `changelog.d/<topic>.md` (see
