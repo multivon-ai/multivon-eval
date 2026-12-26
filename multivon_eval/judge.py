@@ -301,7 +301,7 @@ def _anthropic_reply(response: Any, config: JudgeConfig) -> str:
     return require_text(response, model=config.model, max_tokens=config.max_tokens)
 
 
-def _openai_client_kwargs(config: JudgeConfig) -> dict:
+def _openai_client_kwargs(config: JudgeConfig, *, timeout: bool = True) -> dict:
     """Build kwargs for the OpenAI client.
 
     Local OpenAI-compatible servers (Ollama, LM Studio, vLLM) don't need a real
@@ -309,8 +309,11 @@ def _openai_client_kwargs(config: JudgeConfig) -> dict:
     client and raises "Missing credentials" otherwise. Supply a placeholder when
     a base_url is set and the user hasn't exported OPENAI_API_KEY, so the
     documented local-judge path works out of the box.
+
+    ``timeout=False`` leaves the SDK's own timeout, for long generation calls
+    that the 30 s judge timeout would cut off.
     """
-    client_kwargs: dict = {"timeout": config.timeout}
+    client_kwargs: dict = {"timeout": config.timeout} if timeout else {}
     if config.base_url:
         client_kwargs["base_url"] = config.base_url
         if not os.getenv("OPENAI_API_KEY"):
