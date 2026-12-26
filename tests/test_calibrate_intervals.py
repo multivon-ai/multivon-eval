@@ -8,6 +8,8 @@ Expected bounds are closed forms, not values taken from the library:
 """
 from __future__ import annotations
 
+from statistics import NormalDist
+
 import pytest
 
 from multivon_eval import EvalCase, EvalSuite
@@ -15,7 +17,8 @@ from multivon_eval.evaluators.base import Evaluator
 from multivon_eval.evaluators.deterministic import NotEmpty
 from multivon_eval.result import EvalResult
 
-Z = 1.959963984540054
+# Standard library quantile, independent of the package's own _norm_ppf.
+Z = NormalDist().inv_cdf(0.975)
 
 
 def _pairs(agree: int, disagree: int):
