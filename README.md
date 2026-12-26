@@ -285,6 +285,9 @@ Case generation no longer replaces a judge temperature of 0 with 0.7 on OpenAI
 chat models and on Claude models that accept a temperature. Bedrock ids for
 Claude 4.7 and later (`us.anthropic.claude-sonnet-5-5`) no longer get a
 `temperature` on the `anthropic` SDK 0.x and 1.x, which those models reject.
+With a local OpenAI-compatible judge (`base_url` set, as the Ollama template
+does), case generation and `discover` now call that server instead of
+api.openai.com.
 Small-suite warnings print the minimum detectable change in percentage points
 and name the baseline pass rate each figure assumes.
 
