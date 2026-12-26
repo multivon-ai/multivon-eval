@@ -264,7 +264,8 @@ as the verdict at p = 0.617 (the exact sign test now used gives 0.625), and
 formats or compares it must handle `None`. A pairwise judge call that fails
 is now counted in `PairwiseReport.errors` instead of as a tie, and a reply is
 read from its whole first line, not its first letter ("ANSWER: B" used to
-count for A). The
+count for A); a first line such as "B is better" now counts as an error, not
+a verdict. The
 Wilson lower bound at zero passes is now exactly 0, and the upper bound at all
 passes exactly 1. `bayesian_interval` above 100 cases now uses exact Beta
 quantiles instead of a normal approximation, which was too narrow near 0 and 1
@@ -277,7 +278,10 @@ Vision calls and Google thinking tokens now count toward the cost tracker, and
 `multivon-eval init` templates use a model your Ollama has pulled instead of
 assuming llama3. A vision call whose reply has no text now raises instead of
 returning "", and `multivon-eval doctor` says when no judge is reachable.
-Case generation now uses a judge temperature of 0 when you set one.
+Case generation no longer replaces a judge temperature of 0 with 0.7 on OpenAI
+chat models and on Claude models that accept a temperature. Bedrock ids for
+Claude 4.7 and later (`us.anthropic.claude-sonnet-5-5`) no longer get a
+`temperature` on the `anthropic` SDK 0.x and 1.x, which those models reject.
 Small-suite warnings print the minimum detectable change in percentage points
 and name the baseline pass rate each figure assumes.
 
