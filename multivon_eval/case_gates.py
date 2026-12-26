@@ -88,12 +88,25 @@ class GenerationReport:
     dropped_unverified: int = 0
     spans_missing: int = 0
 
+    @property
+    def unaccounted(self) -> int:
+        """Generated cases in no bucket; 0 when the invariant holds."""
+        return self.generated - (
+            self.accepted + self.dropped_malformed + self.dropped_duplicate
+            + self.dropped_hardness + self.dropped_unverified
+        )
+
     def summary_line(self) -> str:
         """One-line human summary, e.g. ``generated 500, accepted 431 —
         dropped 38 duplicates, 12 malformed, 19 outside hardness band
-        [0.5, 1.0]``.
+        [0.5, 1.0]``. Starts with ``requested N`` when the run generated a
+        different number, and ends with ``N not accounted for`` when the
+        buckets do not add up to ``generated``.
         """
-        base = (
+        base = ""
+        if self.generated != self.requested:
+            base = f"requested {self.requested}, "
+        base += (
             f"generated {self.generated}, accepted {self.accepted} — "
             f"dropped {self.dropped_duplicate} duplicates, "
             f"{self.dropped_malformed} malformed"
@@ -102,10 +115,12 @@ class GenerationReport:
             base += f", {self.dropped_unverified} unverified (flip not confirmed)"
         if self.spans_missing:
             base += f" ({self.spans_missing} accepted without a locatable source span)"
-        if self.hardness_skipped:
-            return base
-        lo, hi = self.hardness_band
-        return base + f", {self.dropped_hardness} outside hardness band [{lo}, {hi}] or unmeasured"
+        if not self.hardness_skipped:
+            lo, hi = self.hardness_band
+            base += f", {self.dropped_hardness} outside hardness band [{lo}, {hi}] or unmeasured"
+        if self.unaccounted:
+            base += f", {self.unaccounted} not accounted for"
+        return base
 
 
 # ─── Gate 1: well-formed (structural, free) ───────────────────────────────
