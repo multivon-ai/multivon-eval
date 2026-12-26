@@ -1,0 +1,66 @@
+---
+title: What's new in 0.20
+description: Open-weights judges now score, the first open-weights calibration rows, and content-bound media in the multimodal evaluators.
+---
+
+Version 0.20.0 is a smaller release than 0.19. Nothing here changes how existing
+reports are read. Two things can change a run: reasoning judges now get a larger
+token cap, and the multimodal evaluators warn on unbound image references.
+
+```bash
+pip install --upgrade "multivon-eval==0.20.0"
+```
+
+## Open-weights judges that reason first
+
+A judge that writes its reasoning before answering was cut off by the per-call
+token cap, returned its working instead of a verdict, and every verdict came back
+unknown. The evaluator then raised `JudgeUnavailable`. The 0.16.1 fix floored the
+cap for OpenAI reasoning models only.
+
+`_REASONING_MODEL_PREFIXES` in `multivon_eval/evaluators/llm_judge.py` now also
+matches `gemma-3`, `gemma-4`, `qwen3`, `qwq`, `deepseek-r1`, `magistral` and
+`phi-4-reasoning`. The floor is 2048 tokens for short calls and scales with the
+call's own budget for claim extraction. An explicit cap at or above the floor is
+never raised.
+
+If you use a reasoning model that is not on that list and every verdict is
+unknown, the error now names the token cap as the likely cause. Adding the model
+prefix to the constant is the fix for now. `JudgeConfig.max_tokens` does not
+raise a per-call cap, so there is no setting for it yet.
+
+## First open-weights calibration rows
+
+`multivon_eval/_calibration_data/v2.json` has its first rows for a judge that is
+not from Anthropic or OpenAI: `gemma-4-31b-it`, measured against Google's hosted
+serving of the weights. Self-hosted or quantised copies of the same checkpoint
+are a different configuration and are not covered. These are development fits
+with no held-out estimate. The CHANGELOG entry for 0.20.0 gives the thresholds,
+the n for each row, and the file with the full run.
+
+No faithfulness row is shipped for this judge: it could not complete the
+calibration protocol on two items, and a threshold fitted to the items it did
+score would be biased.
+
+## Multimodal evaluators and bound media
+
+`VQAFaithfulness` and `DocumentGrounding` now read media bound with
+`with_media` in preference to image paths in `case.metadata`. Bound bytes are
+re-hashed and re-probed before the judge sees them. Pass the bytes with the new
+`media_resolver=` argument. Mismatched bytes, or bound media without a resolver,
+raise before any judge call. Results carry `media_bound`.
+
+Unbound `image_path`, `image_url` and `images` metadata still works, and now
+emits a `DeprecationWarning`, because it records nothing about which bytes were
+graded. See [Content-bound media evidence](/guides/media-evidence) for how to
+bind them.
+
+`MediaArtifact`, `with_media`, `case_media`, `media_sources` and `call_vision`
+are now importable from `multivon_eval`.
+
+The multimodal evaluators also share one provider dispatch with `vision.py`, so
+they can reach the `ollama` provider for a local vision model. A model name the
+library does not recognise is now sent to the provider instead of being refused.
+
+Earlier migrations: [0.19](/guides/migration-0-19), [0.18](/guides/migration-0-18),
+[0.17](/guides/migration-0-17).
