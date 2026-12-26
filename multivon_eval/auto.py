@@ -698,7 +698,8 @@ def _call_judge_raw(judge_cfg: JudgeConfig, prompt: str, *, temperature: float =
             raise ImportError(
                 "OpenAI SDK not installed. Install with: pip install openai"
             ) from e
-        client = openai.OpenAI()
+        from .judge import _openai_client_kwargs
+        client = openai.OpenAI(**_openai_client_kwargs(judge_cfg, timeout=False))
         # Detect reasoning models that need max_completion_tokens
         model = judge_cfg.model
         is_reasoning = any(model.startswith(p) for p in ("gpt-5", "o1", "o3"))
