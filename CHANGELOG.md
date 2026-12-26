@@ -51,6 +51,18 @@ All notable changes to `multivon-eval`. The format follows [Keep a Changelog](ht
   SDK version cannot be read. They and `doctor` read replies from their text
   blocks; `doctor` sends no `temperature` and now allows 64 tokens.
 
+### Case generation honours an explicit judge temperature of 0
+
+- `generate_adversarial_cases` sampled at 0.7 even when the judge was
+  configured with `temperature=0.0`: the Anthropic path used
+  `temperature or 0.7`, and the OpenAI chat path always sent 0.7. It now
+  sends the temperature set on the `judge` argument, or else on the global
+  judge from `configure(...)`, including 0.0. It falls back to 0.7, as
+  before, only when neither sets one. Models that accept no temperature
+  (OpenAI reasoning models, Claude models that reject it) still get none.
+  Google, ollama and litellm generation calls are unchanged.
+  Tests: `tests/test_generation_temperature.py`.
+
 ### Small-suite warnings name their baseline and print points, not percent
 
 - A saturated suite of 3 to 82 cases prints the power warning and the
@@ -181,9 +193,9 @@ All notable changes to `multivon-eval`. The format follows [Keep a Changelog](ht
 - Projects from `multivon-eval init -t rag`, `agent`, `regulated` and
   `conversation` configured the judge as `model="llama3"` whenever a local
   Ollama answered, even if llama3 was not pulled, so the first judge call
-  failed. They now ask Ollama's `/api/tags` for a pulled model (text models
-  before embedding and vision ones) and use it. An Ollama with no models
-  pulled counts as no judge: the `agent` template keeps its offline path, and
+  failed. They now ask Ollama's `/api/tags` for a pulled chat model (instruction
+  text models before vision ones; embedding models are skipped) and use it.
+  An Ollama with no chat model pulled counts as no judge: the `agent` template keeps its offline path, and
   the others raise `JudgeUnavailable` with the setup hint at `suite.run()`.
 - `multivon_eval.local_judge.ollama_model(base_url, timeout)`: name of a model
   the Ollama server behind an OpenAI-compatible `base_url` has pulled, or "".
@@ -205,9 +217,6 @@ All notable changes to `multivon-eval`. The format follows [Keep a Changelog](ht
   any name containing "embed" (`nomic-embed-text`, `mxbai-embed-large`)
   and the `bge-`, `all-minilm` and `paraphrase-multilingual` families.
   An embedding model named otherwise is not detected.
-  `local_judge.ollama_model()` no longer returns an embedding model, so the
-  `init` templates and the keyless demo do not configure one as the judge
-  either; before, such a model failed on the first chat call.
 
 ### Vision calls report token usage
 

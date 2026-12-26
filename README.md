@@ -277,12 +277,13 @@ Vision calls and Google thinking tokens now count toward the cost tracker, and
 `multivon-eval init` templates use a model your Ollama has pulled instead of
 assuming llama3. A vision call whose reply has no text now raises instead of
 returning "", and `multivon-eval doctor` says when no judge is reachable.
+Case generation now uses a judge temperature of 0 when you set one.
 Small-suite warnings print the minimum detectable change in percentage points
 and name the baseline pass rate each figure assumes.
 
 See the [changelog](CHANGELOG.md) for each change and the 0.20.0 notes.
-Earlier [migration notes (0.19)](docs/guides/migration-0-19.mdx), the [worked document study](benchmarks/industrial/DOCUMENT_RESULTS.md),
-and the [changelog](CHANGELOG.md). This release does not establish complete
+Earlier notes: [migration to 0.19](docs/guides/migration-0-19.mdx) and the [worked document study](benchmarks/industrial/DOCUMENT_RESULTS.md).
+This release does not establish complete
 provider capture, opaque callback compatibility, customer validation or SoTA accuracy.
 
 [Strict agent judgment evidence](docs/evaluators/agent.mdx) and
