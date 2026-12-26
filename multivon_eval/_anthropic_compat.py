@@ -23,6 +23,22 @@ _NO_SAMPLING = re.compile(
     r"|^claude-(opus|sonnet|haiku)-(?:(?:[5-9]|[1-9]\d)(?:-\d{1,2})?|4-(?:[7-9]|[1-9]\d))(?=-|@|$)"
 )
 
+# Bedrock ids: "anthropic.<id>", optionally behind a cross-region group ("us.", "global.").
+_BEDROCK_PREFIX = re.compile(r"^(?:[a-z]{2,7}\.)?anthropic\.")
+
+
+def base_model_id(model: str) -> str:
+    """The first-party model id inside a Bedrock id or ARN, lowercased.
+
+    ``us.anthropic.claude-sonnet-5-5`` and an inference-profile ARN ending in
+    it both give ``claude-sonnet-5-5``. A version suffix (``-v1:0``) stays;
+    the family rule allows anything after a ``-``.
+    """
+    m = (model or "").strip().lower()
+    if m.startswith("arn:"):
+        m = m.rsplit("/", 1)[-1]
+    return _BEDROCK_PREFIX.sub("", m, count=1)
+
 
 @lru_cache(maxsize=1)
 def sdk_major() -> int | None:
@@ -51,7 +67,7 @@ def accepts_temperature(model: str, *, major: int | None = -1) -> bool:
     m = sdk_major() if major == -1 else major
     if m is None or m >= 2:
         return False
-    return not _NO_SAMPLING.match((model or "").lower())
+    return not _NO_SAMPLING.match(base_model_id(model))
 
 
 def temperature_kwargs(model: str, value: float, *, major: int | None = -1) -> dict[str, Any]:
@@ -73,11 +89,6 @@ def response_text(response: Any) -> str:
         if getattr(block, "type", "text") == "text":
             parts.append(getattr(block, "text", "") or "")
     return "".join(parts)
-
-
-def cut_off_without_text(response: Any) -> bool:
-    """True when the token budget ran out before any reply text was written."""
-    return getattr(response, "stop_reason", None) == "max_tokens" and not response_text(response).strip()
 
 
 def require_text(response: Any, *, model: str = "", max_tokens: int | None = None) -> str:

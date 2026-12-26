@@ -313,12 +313,16 @@ class AnthropicAdapter(ModelAdapter):
         client:         An anthropic.Anthropic instance. If None, one is created
                         from the ANTHROPIC_API_KEY environment variable.
         system_prompt:  Optional system message.
-        temperature:    Sampling temperature (default 0.0 for determinism).
-                        Note: Anthropic's reasoning-tier models — claude-opus-4-7
-                        and the claude-opus-5+ family — deprecated this
-                        parameter and reject the request with a 400 if it's
-                        present. We detect those models by name and silently
-                        drop the field; older models still honour it. See
+        temperature:    Sampling temperature (default 0.0). Sent only where the
+                        API accepts it: never on the ``anthropic`` SDK 2.x
+                        (API version 2026-10-21 rejects it on every model) or
+                        when the SDK version cannot be read, and never for
+                        Claude 4.7 and later models (Opus 4.7+, Sonnet 5+,
+                        Haiku 5.5, Fable, Mythos), which accept only the
+                        default. Bedrock ids (``us.anthropic.claude-...``)
+                        and Vertex ids (``claude-...@date``) are matched like
+                        first-party ids. When it is dropped, the model samples
+                        at its default, so repeated runs can differ. See
                         ``_supports_temperature`` below.
         max_tokens:     Max output tokens (default 1024).
         **kwargs:       Extra keyword args forwarded to client.messages.create().
