@@ -162,6 +162,27 @@ def _image_to_data_uri(src: str) -> tuple[str, str, str]:
     return f"data:{mime};base64,{data}", mime, data
 
 
+def _reason(value: Any) -> str | None:
+    """An SDK enum's name, or the value as text; None when absent."""
+    if value is None:
+        return None
+    return getattr(value, "name", None) or str(value)
+
+
+def _no_text(provider: str, model: str, max_tokens: int, finish: str | None = None,
+             block: str | None = None) -> JudgeUnavailable:
+    """Error for a reply with no text. Returning "" would let callers score an
+    empty string as the model's answer instead of counting a failed call."""
+    parts = [f"finish_reason={finish}" if finish else "",
+             f"block_reason={block}" if block else ""]
+    detail = "; ".join(p for p in parts if p) or "no reason given"
+    msg = f"{provider} vision call returned no text for {model} ({detail})."
+    if (finish or "").upper() in ("MAX_TOKENS", "LENGTH"):
+        msg += (f" The output budget ran out before any answer; thinking tokens count "
+                f"against it. Raise max_tokens (it was {max_tokens}).")
+    return JudgeUnavailable(msg)
+
+
 def call_vision(
     prompt: str,
     sources: list[str],
@@ -177,7 +198,8 @@ def call_vision(
     by ``judge.provider``.
 
     Raises :class:`JudgeUnavailable` if the SDK is missing, an API key
-    isn't set, the model is text-only, or the request is rejected.
+    isn't set, the model is text-only, the request is rejected, or the
+    reply has no text (the error names the finish or block reason).
     """
     if not _is_vision_capable(judge):
         raise JudgeUnavailable(
@@ -225,28 +247,23 @@ def _anthropic_call(prompt: str, sources: list[str], judge: Any, max_tokens: int
             content.append({"type": "image", "source": {"type": "url", "url": src}})
     content.append({"type": "text", "text": prompt})
 
-    # Anthropic's reasoning-tier models (claude-opus-4-7 and the
-    # claude-opus-5+ family) deprecated the ``temperature`` parameter —
-    # they reject the request with a 400 if it's present. Detect those
-    # by name and omit the field; the model uses its own default.
-    model_lc = (judge.model or "").lower()
-    reasoning_tier = model_lc.startswith("claude-opus-4-7") or model_lc.startswith("claude-opus-5")
+    # Anthropic judges send no sampling parameters: Claude 4.7+ models accept only the
+    # default, and the anthropic SDK 2.x (API 2026-10-21) rejects temperature on every model.
     kwargs: dict = {
         "model": judge.model,
         "max_tokens": max_tokens,
         "messages": [{"role": "user", "content": content}],
     }
-    if not reasoning_tier:
-        # SDK 1.x dropped the temperature keyword; judge.py's text path keeps
-        # the requested value on the wire through the same migration path.
-        kwargs["extra_body"] = {"temperature": getattr(judge, "temperature", 0.0)}
 
     with anthropic.Anthropic(http_client=sdk_http_client(anthropic), **_client_kwargs(judge)) as client:
         msg = client.messages.create(**kwargs)
+    from ._anthropic_compat import require_text
+
+    # Record before require_text: a reply cut off at max_tokens was still billed.
     usage = getattr(msg, "usage", None)
     _record_vision_usage("anthropic", judge.model, getattr(usage, "input_tokens", 0),
                          getattr(usage, "output_tokens", 0))
-    return "".join(b.text for b in msg.content if getattr(b, "type", "") == "text")
+    return require_text(msg, model=judge.model, max_tokens=max_tokens)
 
 
 @observe_provider("openai", "judge")
@@ -293,7 +310,19 @@ def _openai_call(prompt: str, sources: list[str], judge: Any, max_tokens: int) -
     usage = getattr(resp, "usage", None)
     _record_vision_usage("openai", judge.model, getattr(usage, "prompt_tokens", 0),
                          getattr(usage, "completion_tokens", 0))
-    return resp.choices[0].message.content or ""
+    choices = getattr(resp, "choices", None) or []
+    if not choices:
+        raise _no_text("openai", judge.model, max_tokens, finish="no choices")
+    choice = choices[0]
+    text = choice.message.content or ""
+    if not text.strip():
+        # A refusal is the model's answer, so callers score it as one.
+        refusal = getattr(choice.message, "refusal", None)
+        if isinstance(refusal, str) and refusal.strip():
+            return refusal
+        raise _no_text("openai", judge.model, max_tokens,
+                       finish=_reason(getattr(choice, "finish_reason", None)))
+    return text
 
 
 @observe_provider("google", "judge")
@@ -334,7 +363,14 @@ def _google_call(prompt: str, sources: list[str], judge: Any, max_tokens: int) -
     _record_vision_usage("google", judge.model, getattr(usage, "prompt_token_count", 0),
                          getattr(usage, "candidates_token_count", 0),
                          getattr(usage, "thoughts_token_count", 0))
-    return resp.text or ""
+    text = resp.text or ""
+    if not text.strip():
+        candidates = getattr(resp, "candidates", None) or []
+        finish = _reason(getattr(candidates[0], "finish_reason", None)) if candidates else None
+        feedback = getattr(resp, "prompt_feedback", None)
+        raise _no_text("google", judge.model, max_tokens, finish=finish,
+                       block=_reason(getattr(feedback, "block_reason", None)))
+    return text
 
 
 @observe_provider("ollama", "judge")
@@ -402,7 +438,10 @@ def _ollama_call(prompt: str, sources: list[str], judge: Any, max_tokens: int) -
 
     _record_vision_usage("ollama", judge.model, body.get("prompt_eval_count", 0),
                          body.get("eval_count", 0))
-    return (body.get("message", {}).get("content", "") or "").strip()
+    text = (body.get("message", {}).get("content", "") or "").strip()
+    if not text:
+        raise _no_text("ollama", judge.model, max_tokens, finish=body.get("done_reason"))
+    return text
 
 
 def _pdf_to_png_b64(pdf_b64: str) -> str:

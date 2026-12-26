@@ -16,7 +16,7 @@ No hosted account is required.
 [Documentation](https://docs.multivon.ai/) · [Examples](examples/README.md) ·
 [Benchmarks](benchmarks/README.md) · [Changelog](CHANGELOG.md)
 
-**Current release: 0.21.0 (December 26, 2026).** Python 3.10+, Apache 2.0.
+**Current release: 0.21.0 (December 27, 2026).** Python 3.10+, Apache 2.0.
 [Migration notes](docs/guides/migration-0-19.mdx).
 
 ## Start in 30 seconds
@@ -255,7 +255,9 @@ Use `multivon-eval --help` for all commands.
 
 ## Current release: 0.21.0
 
-0.21.0 is mostly a correctness release. `suite.run_pairwise()` reports no longer name a
+0.21.0 is mostly a correctness release. Anthropic judges failed on every call
+with the `anthropic` SDK 2.x, which a fresh install pulls in; they now send no
+sampling parameters, which SDK 2.x accepts. `suite.run_pairwise()` reports no longer name a
 winner unless the sign test is significant; before, 3 wins to 1 printed model A
 as the verdict at p = 0.617 (the exact sign test now used gives 0.625), and
 `PairwiseReport.p_value()` returns `None` when no pair was decided, so code that
@@ -273,18 +275,13 @@ as duplicates. Five docstrings that gave wrong numbers or advice are corrected
 New: `clopper_pearson_interval`, an exact interval with one-sided bounds.
 Vision calls and Google thinking tokens now count toward the cost tracker, and
 `multivon-eval init` templates use a model your Ollama has pulled instead of
-assuming llama3. The full list is in the changelog.
+assuming llama3. A vision call whose reply has no text now raises instead of
+returning "", and `multivon-eval doctor` says when no judge is reachable.
+Small-suite warnings print the minimum detectable change in percentage points
+and name the baseline pass rate each figure assumes.
 
-## 0.20.0 (September 21, 2026)
-
-- Grade content-bound media in the vision evaluators: bytes are verified against the case's descriptor before a judge sees them, and a missing resolver or changed bytes fail instead of scoring.
-- Make open-weights reasoning judges usable. Their verdicts were truncated into unparseable working, because the reasoning token floor recognised only OpenAI names and was too low for claim extraction.
-- Publish the first calibration rows for a judge that is neither Anthropic's nor OpenAI's, and the first open-weights external-judge measurement.
-- Share one provider dispatch between `vision.py` and the multimodal evaluators, which gains them local VLMs without losing native provider evidence.
-- Cover the self-hosted judge routes — ollama, an OpenAI-compatible `base_url`, and litellm — with tests.
-
-See the [changelog](CHANGELOG.md) for the measured failures behind each of these.
-Earlier [migration notes](docs/guides/migration-0-19.mdx), the [worked document study](benchmarks/industrial/DOCUMENT_RESULTS.md),
+See the [changelog](CHANGELOG.md) for each change and the 0.20.0 notes.
+Earlier [migration notes (0.19)](docs/guides/migration-0-19.mdx), the [worked document study](benchmarks/industrial/DOCUMENT_RESULTS.md),
 and the [changelog](CHANGELOG.md). This release does not establish complete
 provider capture, opaque callback compatibility, customer validation or SoTA accuracy.
 

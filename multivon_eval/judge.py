@@ -31,6 +31,8 @@ Usage:
 """
 from __future__ import annotations
 
+from typing import Any
+
 import os
 from dataclasses import dataclass, field
 
@@ -281,7 +283,6 @@ def _sync_anthropic_call(prompt: str, config: JudgeConfig) -> str:
     response = client.messages.create(
         model=config.model,
         max_tokens=config.max_tokens,
-        extra_body={"temperature": config.temperature},
         messages=[{"role": "user", "content": prompt}],
     )
     _record_usage(
@@ -290,7 +291,14 @@ def _sync_anthropic_call(prompt: str, config: JudgeConfig) -> str:
         input_tokens=getattr(response.usage, "input_tokens", 0) if getattr(response, "usage", None) else 0,
         output_tokens=getattr(response.usage, "output_tokens", 0) if getattr(response, "usage", None) else 0,
     )
-    return response.content[0].text
+    return _anthropic_reply(response, config)
+
+
+def _anthropic_reply(response: Any, config: JudgeConfig) -> str:
+    """Judge text from an Anthropic response; a reply with no text is a judge error naming the stop reason."""
+    from ._anthropic_compat import require_text
+
+    return require_text(response, model=config.model, max_tokens=config.max_tokens)
 
 
 def _openai_client_kwargs(config: JudgeConfig) -> dict:
@@ -552,7 +560,6 @@ async def _async_anthropic_call(prompt: str, config: JudgeConfig) -> str:
     response = await client.messages.create(
         model=config.model,
         max_tokens=config.max_tokens,
-        extra_body={"temperature": config.temperature},
         messages=[{"role": "user", "content": prompt}],
     )
     _record_usage(
@@ -561,7 +568,7 @@ async def _async_anthropic_call(prompt: str, config: JudgeConfig) -> str:
         input_tokens=getattr(response.usage, "input_tokens", 0) if getattr(response, "usage", None) else 0,
         output_tokens=getattr(response.usage, "output_tokens", 0) if getattr(response, "usage", None) else 0,
     )
-    return response.content[0].text
+    return _anthropic_reply(response, config)
 
 
 @observe_provider("openai", "judge")

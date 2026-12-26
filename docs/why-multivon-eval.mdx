@@ -113,8 +113,9 @@ estimate, not a current price or latency promise.
 
 A cache reduces repeated calls for identical requests; it does not measure
 independent judge reliability. In 0.17.0 the explicit judge reliability sample
-bypasses the response cache. Current native Anthropic/OpenAI judge paths forward
-the configured temperature; provider/model constraints still apply. See
+bypasses the response cache. Anthropic judges send no sampling parameters
+(the current API rejects them); the OpenAI path forwards the configured
+temperature where the model accepts it. See
 [judge configuration](/evaluators/llm-judge#configuration).
 
 ## What remains to be demonstrated

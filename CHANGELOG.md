@@ -4,7 +4,7 @@ All notable changes to `multivon-eval`. The format follows [Keep a Changelog](ht
 
 ## [Unreleased]
 
-## [0.21.0] — 2026-12-26
+## [0.21.0] — 2026-12-27
 
 ### Exact (Clopper-Pearson) interval with one-sided bounds
 
@@ -25,6 +25,47 @@ All notable changes to `multivon-eval`. The format follows [Keep a Changelog](ht
   `TypeError`. A confidence so close to 0 that `1 - confidence` rounds to
   1.0 raises `ValueError`. Confidence levels next to 1 (such as
   `1 - 2**-53`) return the correct upper bound instead of 1.0.
+
+### Anthropic judges failed on the current `anthropic` SDK
+
+- Correction: since the `anthropic` SDK 2.0.0 (2026-10-21), every Anthropic
+  judge call failed with `400 temperature: Extra inputs are not permitted`, on
+  every Claude model, old and new: SDK 2.x sends API version 2026-10-21, which
+  rejects `temperature` everywhere, and Claude 4.7 and later models accept only
+  the default on any version. `multivon-eval` requires `anthropic>=0.40.0`, so a
+  fresh install got SDK 2.x and an LLM judge that could not run. Anthropic judges
+  (text and vision) now send no sampling parameters and sample with the provider
+  default, so a case can get a different verdict on another run; the judge docs
+  say how to measure that. Found by the 2026-12-20 pdfhell model-refresh pilot:
+  every `claude-sonnet-5-5` call errored, and pdfhell reported an API error rate
+  of 1.0 rather than a score.
+- Anthropic replies are read from their `text` blocks. The old code read
+  `content[0].text`, which raised when a model thought before answering, so such
+  calls failed as judge errors. A judge reply with no text (cut off by
+  `max_tokens`, a refusal, or any other stop reason) is now a judge error that
+  names the stop reason, not an empty verdict, in the text and vision judges, case
+  generation and `discover`.
+- The Anthropic model adapter, case generation and `discover` send `temperature`
+  only where the API still accepts it (an older model on SDK 0.x or 1.x; on 1.x it
+  travels in `extra_body`, because 1.x has no keyword for it), and never when the
+  SDK version cannot be read. They and `doctor` read replies from their text
+  blocks; `doctor` sends no `temperature` and now allows 64 tokens.
+
+### Small-suite warnings name their baseline and print points, not percent
+
+- A saturated suite of 3 to 82 cases prints the power warning and the
+  saturation warning with two different minimum detectable changes for the
+  same n (the README quickstart at n = 3: "~100%", then "~50%"), and
+  neither said why. The power warning computes at a baseline pass rate of
+  0.70; the saturation warning at the observed rate capped at 0.95. Each
+  line now names its baseline: "(assuming a 70% baseline pass rate)" and
+  "(from the observed pass rate, capped at 95%)".
+- Changed: both figures are now printed in percentage points ("~100pp",
+  "~50pp") instead of "%". The figure is an absolute difference of pass
+  rates, the same unit as the "10pp shift" and "5pp quality drop" in the
+  same lines; "~50%" could be read as a relative drop. The values,
+  `min_detectable_effect`, `min_detectable_regression` and the JSON report
+  are unchanged.
 
 ### `bayesian_interval` above n = 100 uses exact Beta quantiles
 
@@ -144,10 +185,29 @@ All notable changes to `multivon-eval`. The format follows [Keep a Changelog](ht
   before embedding and vision ones) and use it. An Ollama with no models
   pulled counts as no judge: the `agent` template keeps its offline path, and
   the others raise `JudgeUnavailable` with the setup hint at `suite.run()`.
-
 - `multivon_eval.local_judge.ollama_model(base_url, timeout)`: name of a model
   the Ollama server behind an OpenAI-compatible `base_url` has pulled, or "".
   The keyless demo (`python -m multivon_eval`) uses it too.
+
+### `multivon-eval doctor` says when no judge is reachable
+
+- `doctor` has a new "judge" row. It is OK when a provider key is set,
+  when `OPENAI_BASE_URL` names a custom server (not contacted), or when a
+  local Ollama server has a model pulled; the Ollama row names the model and
+  the `JudgeConfig` to use it. With none of these it is a WARN that names
+  the fix: set a key, or run Ollama and `ollama pull <model>`.
+- With no judge, the summary line now says judge-based evaluators will
+  fail. It used to say "evaluations should work; some optional features
+  unavailable", although every judge-based evaluator fails on such a
+  machine.
+- An Ollama server with only embedding models pulled counts as no judge:
+  the row is a WARN that says so. Embedding models are recognised by name:
+  any name containing "embed" (`nomic-embed-text`, `mxbai-embed-large`)
+  and the `bge-`, `all-minilm` and `paraphrase-multilingual` families.
+  An embedding model named otherwise is not detected.
+  `local_judge.ollama_model()` no longer returns an embedding model, so the
+  `init` templates and the keyless demo do not configure one as the judge
+  either; before, such a model failed on the first chat call.
 
 ### Vision calls report token usage
 
@@ -163,6 +223,25 @@ All notable changes to `multivon-eval`. The format follows [Keep a Changelog](ht
   A response with no usage records nothing. Cost stays unknown for models
   without a catalog price (Google and local models included); register one
   with `register_pricing`.
+
+### Vision calls with no text in the reply raise instead of returning ""
+
+- `call_vision` returned an empty string when the Google, OpenAI or Ollama
+  reply had no text, so callers scored "" as the model's answer and a run
+  could report an API error rate of 0 while many answers were empty. Such a
+  reply now raises `JudgeUnavailable` naming the provider's finish reason or
+  Google's block reason; when the output budget ran out (`MAX_TOKENS`,
+  `length`) the message says to raise `max_tokens`. An OpenAI reply with no
+  choices raises the same way. Token usage is still recorded first, because
+  the call was billed.
+- An OpenAI refusal (`message.refusal` set, no content) is the model's
+  answer, not a failed call: `call_vision` returns the refusal text.
+- What changes in pdfhell: an empty reply used to count as a refusal (its
+  refusal check treats output under 4 characters as one). It now becomes an
+  `[error]` row and counts in the API error rate instead. Either way the row
+  is a miss in the pass rate. The multimodal evaluators already raised
+  `JudgeUnavailable` for an empty verdict; the message now gives the reason.
+  Tests: `tests/test_vision_empty_reply.py`.
 
 ### `run_pairwise` no longer counts judge failures as ties
 
