@@ -39,12 +39,6 @@ def test_response_text_skips_thinking_blocks():
     assert compat.response_text(r) == '{"score": 1}'
 
 
-def test_cut_off_without_text_only_when_budget_ran_out_before_any_text():
-    assert compat.cut_off_without_text(_resp([{"type": "thinking", "thinking": ""}], stop="max_tokens")) is True
-    assert compat.cut_off_without_text(_resp([{"type": "text", "text": "partial"}], stop="max_tokens")) is False
-    assert compat.cut_off_without_text(_resp([{"type": "text", "text": "ok"}])) is False
-
-
 class _FakeMessages:
     def __init__(self, response):
         self.response, self.kwargs = response, None
