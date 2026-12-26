@@ -28,7 +28,14 @@ class ModelPricing:
 # https://developers.openai.com/api/docs/models/gpt-4o-mini
 # https://developers.openai.com/api/docs/models/gpt-4o
 # https://developers.openai.com/api/docs/models/gpt-4.1
+#
+# Claude 5.x rows read from the Anthropic page above on 2026-12-26. Claude
+# Haiku 5.5 is left out: its rate depends on prompt length (up to or over
+# 100,000 tokens), which one flat rate cannot express.
 _CATALOG: dict[str, ModelPricing] = {
+    "claude-fable-5-2": ModelPricing(8.0, 40.0),
+    "claude-opus-5-5": ModelPricing(4.0, 20.0),
+    "claude-sonnet-5-5": ModelPricing(2.0, 10.0),
     "claude-opus-4-7": ModelPricing(5.0, 25.0),
     "claude-opus-4-6": ModelPricing(5.0, 25.0),
     "claude-opus-4-5": ModelPricing(5.0, 25.0),
