@@ -96,6 +96,8 @@ class GenerationReport:
         the bucket counts add up to more than ``generated`` by that much.
         One possible cause is a gate that bumps a counter and still lets the
         case through; the number is the excess, not a count of cases.
+        Only totals are stored, so a case in no bucket and a case counted
+        twice cancel to 0.
         """
         return self.generated - (
             self.accepted + self.dropped_malformed + self.dropped_duplicate
