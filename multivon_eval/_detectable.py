@@ -11,7 +11,13 @@ mirror each have hypergeometric probability 1 / C(2n, n) and are the only
 tables at least as extreme, so the two-sided Fisher p-value is 2 / C(2n, n).
 No other outcome has a smaller p-value. It is 1.0 at n = 1, 0.33 at n = 2,
 0.10 at n = 3 and 0.029 at n = 4, so at alpha 0.05 nothing is detectable
-below n = 4.
+by Fisher's exact test below n = 4.
+
+This treats the two runs as independent samples, as the normal-approximation
+figure it replaces does. Other tests draw the line elsewhere: Boschloo's
+exact unconditional test gives p = 0.031 for 3/3 against 0/3, and exact
+McNemar, which ``multivon-eval compare`` uses for two runs over the same
+cases, has best case 2 / 2^n and first goes below 0.05 at n = 6.
 """
 from __future__ import annotations
 

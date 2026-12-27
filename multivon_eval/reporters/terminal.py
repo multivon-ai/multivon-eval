@@ -177,7 +177,8 @@ def print_report(report: EvalReport) -> None:
         if not any_change_detectable(report.total):
             console.print(
                 f"  [yellow]⚡ Power warning:[/] {report.total} case(s) — "
-                f"too few to detect any change: {_best_case_text(report.total)}. "
+                f"too few cases for Fisher's exact test to detect any change: "
+                f"{_best_case_text(report.total)}. "
                 f"Add ≥{runs_needed(0.10)} cases to reliably detect a 10pp shift."
             )
         elif mde > 0.20:
@@ -208,7 +209,7 @@ def _best_case_text(n: int) -> str:
 
     return (
         f"even {n}/{n} passing against 0/{n} gives p = "
-        f"{best_case_fisher_p(n):.2f} (Fisher exact, two-sided)"
+        f"{best_case_fisher_p(n):.2f} (two-sided)"
     )
 
 
@@ -256,7 +257,10 @@ def _print_saturation_monitor(report: EvalReport) -> None:
             f"at 95%)"
         )
     else:
-        sensitivity = f"no regression is detectable: {_best_case_text(n)}"
+        sensitivity = (
+            f"no regression is detectable by Fisher's exact test: "
+            f"{_best_case_text(n)}"
+        )
     console.print(
         f"  [yellow]⚠ Saturated:[/] {report.passed}/{report.evaluated} trials "
         f"passed. All this run can claim is a pass rate ≥ {wilson_lower:.1%} "

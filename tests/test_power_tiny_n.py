@@ -90,15 +90,15 @@ def test_power_warning_prints_no_figure_below_four_cases(passed, failed, capsys)
     p = f"{_min_p_over_outcomes(n):.2f}"
     assert f"Power warning: {n} case(s)" in out, out
     assert (
-        f"too few to detect any change: even {n}/{n} passing against 0/{n} "
-        f"gives p = {p} (Fisher exact, two-sided)."
+        f"too few cases for Fisher's exact test to detect any change: even {n}/{n} passing against 0/{n} "
+        f"gives p = {p} (two-sided)."
     ) in out, out
 
 
 def test_power_warning_keeps_its_figure_at_four_cases(capsys):
     out = _printed(_report(4), capsys)
     assert re.search(r"Power warning: 4 case\(s\) . minimum detectable change", out), out
-    assert "too few to detect any change" not in out
+    assert "to detect any change" not in out
 
 
 def test_saturation_line_at_three_cases_names_no_figure(capsys):
@@ -106,8 +106,8 @@ def test_saturation_line_at_three_cases_names_no_figure(capsys):
     assert "Saturated: 3/3 trials passed" in out, out
     assert "the smallest regression this suite can detect" not in out
     assert (
-        "At n=3, no regression is detectable: even 3/3 passing against 0/3 "
-        "gives p = 0.10 (Fisher exact, two-sided)"
+        "At n=3, no regression is detectable by Fisher's exact test: even 3/3 passing against 0/3 "
+        "gives p = 0.10 (two-sided)"
     ) in out, out
     assert "Graduate" in out
 
