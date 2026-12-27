@@ -944,8 +944,11 @@ class EvalSuite:
             Each ``by_evaluator`` row carries ``n`` (pairs the evaluator did
             not skip) and a 95% Wilson interval on agreement
             (``agreement_low``, ``agreement_high``), which assumes the
-            labeled pairs are independent. The overall figures pool every
-            evaluator's decisions and have no interval.
+            labeled pairs are independent. Evaluators that share a name share
+            a row; such a row counts every decision in ``n``, adds ``pairs``
+            (labeled pairs it judged) and has no interval, since two
+            decisions on one pair are not independent. The overall figures
+            pool every evaluator's decisions and have no interval.
 
         Example:
             result = suite.calibrate([
@@ -956,13 +959,23 @@ class EvalSuite:
         """
         tp = fp = fn = tn = 0
         by_ev: dict[str, dict[str, int]] = {}
+        pairs_by_ev: dict[str, int] = {}
+        shared_names: set[str] = set()
 
         for case, output, human_pass in labeled_pairs:
+            seen: set[str] = set()
             for ev in self._evaluators:
                 r = ev.evaluate(case, output)
                 if r.metadata.get("skipped"):
                     continue
                 ev_name = r.evaluator
+                # Rows are keyed by name, so two evaluators with one name
+                # share a row and judge the same pair twice.
+                if ev_name in seen:
+                    shared_names.add(ev_name)
+                else:
+                    seen.add(ev_name)
+                    pairs_by_ev[ev_name] = pairs_by_ev.get(ev_name, 0) + 1
                 counts = by_ev.setdefault(ev_name, {"tp": 0, "fp": 0, "fn": 0, "tn": 0})
                 if human_pass and r.passed:
                     tp += 1; counts["tp"] += 1
@@ -986,19 +999,21 @@ class EvalSuite:
             _prec = c["tp"] / (c["tp"] + c["fp"]) if (c["tp"] + c["fp"]) > 0 else 0.0
             _rec = c["tp"] / (c["tp"] + c["fn"]) if (c["tp"] + c["fn"]) > 0 else 0.0
             _f1 = 2 * _prec * _rec / (_prec + _rec) if (_prec + _rec) > 0 else 0.0
-            # One decision per labeled pair, so the pairs are the trials. The
-            # pooled agreement above mixes evaluators judging the same pair,
-            # which are not independent, so it gets no interval.
-            _low, _high = wilson_interval(c["tp"] + c["tn"], _total)
-            ev_stats[ev_name] = {
+            row: dict[str, float] = {
                 "n": _total,
                 "agreement": round(_agr, 4),
-                "agreement_low": round(_low, 4),
-                "agreement_high": round(_high, 4),
-                "precision": round(_prec, 4),
-                "recall": round(_rec, 4),
-                "f1": round(_f1, 4),
             }
+            if ev_name in shared_names:
+                # More than one decision on some pair: the decisions are not
+                # independent trials, so no interval (as for the pooled figure).
+                row["pairs"] = pairs_by_ev[ev_name]
+            else:
+                # One decision per labeled pair, so the pairs are the trials.
+                _low, _high = wilson_interval(c["tp"] + c["tn"], _total)
+                row["agreement_low"] = round(_low, 4)
+                row["agreement_high"] = round(_high, 4)
+            row.update(precision=round(_prec, 4), recall=round(_rec, 4), f1=round(_f1, 4))
+            ev_stats[ev_name] = row
 
         return CalibrationResult(
             n=len(labeled_pairs),
