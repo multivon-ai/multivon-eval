@@ -4,6 +4,93 @@ All notable changes to `multivon-eval`. The format follows [Keep a Changelog](ht
 
 ## [Unreleased]
 
+## [0.21.0] — 2026-12-27
+
+### Exact (Clopper-Pearson) interval with one-sided bounds
+
+- Added `clopper_pearson_interval(pass_count, n, confidence=0.95,
+  alternative="two-sided")`. `alternative="upper"` gives a one-sided upper
+  bound, the figure to report for a leak or attack success rate: 0 hits in
+  100 gives an upper bound of 0.0295 at 95%, where the two-sided interval
+  gives 0.0362. Coverage is at least the nominal level for every true rate.
+  Checked against closed forms at 0 and n hits, the binomial tail equations,
+  exact coverage by enumeration, and SciPy 1.15.3 `binomtest` in
+  `tests/test_exact_interval.py`. Uses the existing `beta_quantile`
+  module; no new dependency.
+- The interval assumes the n cases are independent trials with one common
+  rate. Cases built from the same attack template or prompt are correlated,
+  and then this interval is too narrow even though it is called exact.
+  Bounds that account for template clustering come in a later change.
+- Counts must be integers: a rate such as 0.05, or a bool, raises
+  `TypeError`. A confidence so close to 0 that `1 - confidence` rounds to
+  1.0 raises `ValueError`. Confidence levels next to 1 (such as
+  `1 - 2**-53`) return the correct upper bound instead of 1.0.
+
+### Anthropic judges failed on the current `anthropic` SDK
+
+- Correction: since the `anthropic` SDK 2.0.0 (2026-10-21), every Anthropic
+  judge call failed with `400 temperature: Extra inputs are not permitted`, on
+  every Claude model, old and new: SDK 2.x sends API version 2026-10-21, which
+  rejects `temperature` everywhere, and Claude 4.7 and later models accept only
+  the default on any version. `multivon-eval` requires `anthropic>=0.40.0`, so a
+  fresh install got SDK 2.x and an LLM judge that could not run. Anthropic judges
+  (text and vision) now send no sampling parameters and sample with the provider
+  default, so a case can get a different verdict on another run; the judge docs
+  say how to measure that. Found by the 2026-12-20 pdfhell model-refresh pilot:
+  every `claude-sonnet-5-5` call errored, and pdfhell reported an API error rate
+  of 1.0 rather than a score.
+- Anthropic replies are read from their `text` blocks. The old code read
+  `content[0].text`, which raised when a model thought before answering, so such
+  calls failed as judge errors. A judge reply with no text (cut off by
+  `max_tokens`, a refusal, or any other stop reason) is now a judge error that
+  names the stop reason, not an empty verdict, in the text and vision judges, case
+  generation and `discover`.
+- The Anthropic model adapter, case generation and `discover` send `temperature`
+  only where the API still accepts it (an older model on SDK 0.x or 1.x; on 1.x it
+  travels in `extra_body`, because 1.x has no keyword for it), and never when the
+  SDK version cannot be read. They and `doctor` read replies from their text
+  blocks; `doctor` sends no `temperature` and now allows 64 tokens.
+
+### Case generation honours an explicit judge temperature of 0
+
+- `generate_adversarial_cases` sampled at 0.7 even when the judge was
+  configured with `temperature=0.0`: the Anthropic path used
+  `temperature or 0.7`, and the OpenAI chat path always sent 0.7. It now
+  sends the temperature set on the `judge` argument, or else on the global
+  judge from `configure(...)`, including 0.0. It falls back to 0.7, as
+  before, only when neither sets one. Models that accept no temperature
+  (OpenAI reasoning models, Claude models that reject it) still get none.
+  Google, ollama and litellm generation calls are unchanged.
+  Tests: `tests/test_generation_temperature.py`.
+
+### Bedrock model ids get the same temperature rule as first-party ids
+
+- On the `anthropic` SDK 0.x and 1.x, the check that keeps `temperature` off
+  Claude 4.7 and later models read only first-party ids such as
+  `claude-sonnet-5-5`. A Bedrock id (`anthropic.claude-opus-4-7`,
+  `us.anthropic.claude-sonnet-5-5`, or an inference-profile ARN ending in
+  one) did not match, so `AnthropicAdapter`, case generation and `discover`
+  sent `temperature` for those models and got a 400. (Anthropic judges send
+  no sampling parameters on any SDK, so they were not affected.) The
+  `anthropic.` prefix, a cross-region group before it (`us.`, `global.`)
+  and an ARN up to its last `/` are now removed before the check. Older
+  models on Bedrock (`anthropic.claude-sonnet-4-5-20250929-v1:0`) still get
+  `temperature` on SDK 0.x and 1.x. SDK 2.x sends it for no model, as
+  before. Tests: `tests/test_anthropic_model_prefixes.py`.
+
+### Case generation and `discover` use the judge's `base_url`
+
+- With a judge set as `JudgeConfig(provider="openai", base_url=...)`, the
+  way a local Ollama, LM Studio or vLLM judge is configured (and what the
+  `init` templates set up for Ollama), judging went to that server but
+  `generate_adversarial_cases` and `discover` built a plain `openai.OpenAI()`
+  and sent their calls to api.openai.com. They now use the judge's
+  `base_url`, and the same placeholder key judging uses when
+  `OPENAI_API_KEY` is not set. They keep the SDK's own timeout rather than
+  the judge's 30 s, because a generation reply can run to 4000 tokens.
+  Without a `base_url` the client is built as before.
+  Tests: `tests/test_openai_base_url_generation.py`.
+
 ### Small-suite warnings name their baseline and print points, not percent
 
 - A saturated suite of 3 to 82 cases prints the power warning and the
@@ -118,6 +205,125 @@ All notable changes to `multivon-eval`. The format follows [Keep a Changelog](ht
   external audit of `case_gates.py`.
 - `gate_hardness` docstring corrected: a case with an unmeasured shot is not
   kept (the code already did this; the docstring said it was retained).
+
+### Google text judges count thinking tokens
+
+- The Google text judge (sync and async) recorded only
+  `usage_metadata.candidates_token_count` as output tokens and dropped
+  `thoughts_token_count`, so a thinking model's judge calls were undercounted
+  in `report.costs` and their estimated cost was too low. Both counts are now
+  recorded as output tokens, as the vision path does, because Google bills
+  thinking tokens at the output rate. A missing or `None` count is treated as
+  0. Tests: `tests/test_google_judge_usage.py`.
+
+### `init` templates use a model Ollama has pulled
+
+- Projects from `multivon-eval init -t rag`, `agent`, `regulated` and
+  `conversation` configured the judge as `model="llama3"` whenever a local
+  Ollama answered, even if llama3 was not pulled, so the first judge call
+  failed. They now ask Ollama's `/api/tags` for a pulled chat model (instruction
+  text models before vision ones; embedding models are skipped) and use it.
+  An Ollama with no chat model pulled counts as no judge: the `agent` template keeps its offline path, and
+  the others raise `JudgeUnavailable` with the setup hint at `suite.run()`.
+- `multivon_eval.local_judge.ollama_model(base_url, timeout)`: name of a model
+  the Ollama server behind an OpenAI-compatible `base_url` has pulled, or "".
+  The keyless demo (`python -m multivon_eval`) uses it too.
+
+### `multivon-eval doctor` says when no judge is reachable
+
+- `doctor` has a new "judge" row. It is OK when a provider key is set,
+  when `OPENAI_BASE_URL` names a custom server (not contacted), or when a
+  local Ollama server has a model pulled; the Ollama row names the model and
+  the `JudgeConfig` to use it. With none of these it is a WARN that names
+  the fix: set a key, or run Ollama and `ollama pull <model>`.
+- With no judge, the summary line now says judge-based evaluators will
+  fail. It used to say "evaluations should work; some optional features
+  unavailable", although every judge-based evaluator fails on such a
+  machine.
+- An Ollama server with only embedding models pulled counts as no judge:
+  the row is a WARN that says so. Embedding models are recognised by name:
+  any name containing "embed" (`nomic-embed-text`, `mxbai-embed-large`)
+  and the `bge-`, `all-minilm` and `paraphrase-multilingual` families.
+  An embedding model named otherwise is not detected.
+
+### Vision calls report token usage
+
+- `call_vision` (used by the multimodal evaluators and by pdfhell) now
+  reports each call's input and output tokens to the active `CostTracker`,
+  as text judge calls already did. Before, vision calls recorded nothing, so
+  a run that used them showed no usage for those calls. Fields read:
+  Anthropic `usage.input_tokens`/`output_tokens`, OpenAI
+  `usage.prompt_tokens`/`completion_tokens`, Google
+  `usage_metadata.prompt_token_count` and, as output,
+  `candidates_token_count` plus `thoughts_token_count` (Google prices
+  thinking tokens at the output rate), and Ollama `prompt_eval_count`/`eval_count`.
+  A response with no usage records nothing. Cost stays unknown for models
+  without a catalog price (Google and local models included); register one
+  with `register_pricing`.
+
+### Vision calls with no text in the reply raise instead of returning ""
+
+- `call_vision` returned an empty string when the Google, OpenAI or Ollama
+  reply had no text, so callers scored "" as the model's answer and a run
+  could report an API error rate of 0 while many answers were empty. Such a
+  reply now raises `JudgeUnavailable` naming the provider's finish reason or
+  Google's block reason; when the output budget ran out (`MAX_TOKENS`,
+  `length`) the message says to raise `max_tokens`. An OpenAI reply with no
+  choices raises the same way. Token usage is still recorded first, because
+  the call was billed.
+- An OpenAI refusal (`message.refusal` set, no content) is the model's
+  answer, not a failed call: `call_vision` returns the refusal text.
+- What changes in pdfhell: an empty reply used to count as a refusal (its
+  refusal check treats output under 4 characters as one). It now becomes an
+  `[error]` row and counts in the API error rate instead. Either way the row
+  is a miss in the pass rate. The multimodal evaluators already raised
+  `JudgeUnavailable` for an empty verdict; the message now gives the reason.
+  Tests: `tests/test_vision_empty_reply.py`.
+
+### `run_pairwise` no longer counts judge failures as ties
+
+- When the pairwise judge raised (rate limit, timeout, missing key) the case
+  was recorded as a tie, so failures disappeared into the tie count. They are
+  now recorded with `winner="Error"`, counted by the new
+  `PairwiseReport.errors`, and left out of wins and ties. `str(report)` adds
+  a "Judge errors: k of n" line when there are any. The sign test already
+  ignored ties, so its p-value is unchanged by this part.
+- When every judge call fails, `run_pairwise` now emits a `RuntimeWarning`
+  with the first error, so a `verbose=False` caller does not read the empty
+  report as "no difference".
+- The judge's reply was read by its first letter, so "ANSWER: B" counted as a
+  win for A and "Both are fine" as a win for B. The first line must now be A,
+  B or Tie, optionally with quotes or markdown bold, the word "Response"
+  ("Response 'B'"), or a separator before more text ("Tie - both equal").
+  If the text after the separator contains an option letter, A or B
+  whichever the verdict, the line counts as an error ("A, B are equal",
+  "B, A clearly wins", "Tie - A and B are equal"). Letters count in the
+  case of the verdict, so the lowercase article in "B - a clearer answer"
+  does not; after a lowercase verdict both cases count, so "a, b are
+  equal" is an error. The capital article counts as a letter: "B. A
+  clearer answer." and "A. A clearer answer." are both errors. A capital
+  that starts a word, including one whose next letter is not ASCII
+  ("B - Büro ist besser", "A - Ação correta"), is not an option letter. An A or B
+  line that mentions a tie ("A - not a tie") is an error. Anything else
+  is an error, not a verdict. Replies such as "B is better" that the old
+  rule read correctly now count as errors; the prompt asks for the letter
+  alone.
+
+### PyPI summary says what the library does differently
+
+- The package summary shown on PyPI changed from "AI evaluation for teams
+  that ship models to production" to "LLM and agent evaluation with
+  confidence intervals, judge calibration and significance-tested
+  comparisons. Local-first."
+
+### Changelog entries live in `changelog.d/` until release
+
+- Contributors: each PR now adds its changelog entry as one file under
+  `changelog.d/` instead of editing the top of `[Unreleased]` in
+  CHANGELOG.md, so open PRs no longer conflict with each other on the
+  changelog. The release PR runs `python3 scripts/fold_changelog.py
+  <version> <date>` to move the fragments into the dated section. No change
+  to the package.
 
 ## [0.20.0] — 2026-09-21
 
