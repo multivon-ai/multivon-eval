@@ -1,5 +1,6 @@
-"""GenerationReport.summary_line() says when the run fell short of the
-request and when generated cases land in no bucket.
+"""GenerationReport.summary_line() says when the run generated a different
+number of cases than requested, and when the buckets do not add up to
+generated (cases in no bucket, or a case counted in more than one).
 
 The docstring promises generated == accepted + every dropped bucket. A
 summary that hides a shortfall or a gap in that sum is a silent cap.
@@ -36,8 +37,27 @@ def test_unaccounted_cases_are_counted_and_shown():
     )
     assert report.unaccounted == 3
     assert report.summary_line() == (
-        "generated 10, accepted 6 — dropped 1 duplicates, 0 malformed, "
+        "generated 10, accepted 6 — dropped 1 duplicates, 0 malformed; "
         "3 not accounted for"
+    )
+
+
+def test_overshoot_against_request_is_shown():
+    report = GenerationReport(requested=5, generated=8, accepted=8)
+    assert report.summary_line() == (
+        "requested 5, generated 8, accepted 8 — dropped 0 duplicates, "
+        "0 malformed"
+    )
+
+
+def test_case_counted_in_two_buckets_is_shown():
+    report = GenerationReport(
+        requested=10, generated=10, accepted=10, dropped_duplicate=1,
+    )
+    assert report.unaccounted == -1
+    assert report.summary_line() == (
+        "generated 10, accepted 10 — dropped 1 duplicates, 0 malformed; "
+        "1 counted in more than one bucket"
     )
 
 

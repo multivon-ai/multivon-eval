@@ -90,7 +90,12 @@ class GenerationReport:
 
     @property
     def unaccounted(self) -> int:
-        """Generated cases in no bucket; 0 when the invariant holds."""
+        """``generated`` minus every bucket; 0 when the invariant holds.
+
+        Positive: that many generated cases landed in no bucket. Negative:
+        cases were counted in more than one bucket (a gate that bumps a
+        counter and still lets the case through).
+        """
         return self.generated - (
             self.accepted + self.dropped_malformed + self.dropped_duplicate
             + self.dropped_hardness + self.dropped_unverified
@@ -100,8 +105,9 @@ class GenerationReport:
         """One-line human summary, e.g. ``generated 500, accepted 431 —
         dropped 38 duplicates, 12 malformed, 19 outside hardness band
         [0.5, 1.0]``. Starts with ``requested N`` when the run generated a
-        different number, and ends with ``N not accounted for`` when the
-        buckets do not add up to ``generated``.
+        different number, and ends with ``; N not accounted for`` or
+        ``; N counted in more than one bucket`` when the buckets do not add
+        up to ``generated``.
         """
         base = ""
         if self.generated != self.requested:
@@ -118,8 +124,11 @@ class GenerationReport:
         if not self.hardness_skipped:
             lo, hi = self.hardness_band
             base += f", {self.dropped_hardness} outside hardness band [{lo}, {hi}] or unmeasured"
-        if self.unaccounted:
-            base += f", {self.unaccounted} not accounted for"
+        # ";" so the gap does not read as one more drop reason.
+        if self.unaccounted > 0:
+            base += f"; {self.unaccounted} not accounted for"
+        elif self.unaccounted < 0:
+            base += f"; {-self.unaccounted} counted in more than one bucket"
         return base
 
 
