@@ -113,8 +113,12 @@ class GenerationReport:
 
 def gate_well_formed(case: EvalCase) -> GateResult:
     """A case is well-formed iff it has a non-empty input AND an expected
-    behavior — either ``expected_output`` or expected-behavior text in
+    behavior — either ``expected_output`` or an expected-behavior value in
     metadata (``expected_behavior`` / ``expected_response`` / …).
+
+    A metadata value counts when it is non-blank text or a bool or number,
+    so ``{"expected": False}`` passes just as ``expected_output=False`` does.
+    Lists, dicts and None do not count.
     """
     if not isinstance(case.input, str) or not case.input.strip():
         return GateResult("well_formed", False, "empty input")
@@ -125,7 +129,7 @@ def gate_well_formed(case: EvalCase) -> GateResult:
     meta = case.metadata or {}
     for key in _EXPECTED_BEHAVIOR_KEYS:
         v = meta.get(key)
-        if isinstance(v, str) and v.strip():
+        if (isinstance(v, str) and v.strip()) or isinstance(v, (bool, int, float)):
             return GateResult("well_formed", True)
 
     return GateResult(
