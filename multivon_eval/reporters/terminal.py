@@ -171,9 +171,16 @@ def print_report(report: EvalReport) -> None:
 
     # Power warning: flag when dataset is too small to detect meaningful changes
     if report.total > 0:
+        from .._detectable import any_change_detectable
         from ..experiments import min_detectable_effect, runs_needed
         mde = min_detectable_effect(report.total)
-        if mde > 0.20:
+        if not any_change_detectable(report.total):
+            console.print(
+                f"  [yellow]⚡ Power warning:[/] {report.total} case(s) — "
+                f"too few to detect any change: {_best_case_text(report.total)}. "
+                f"Add ≥{runs_needed(0.10)} cases to reliably detect a 10pp shift."
+            )
+        elif mde > 0.20:
             needed = runs_needed(0.10)
             console.print(
                 f"  [yellow]⚡ Power warning:[/] {report.total} case(s) — "
@@ -194,6 +201,15 @@ def print_report(report: EvalReport) -> None:
         )
 
     console.print()
+
+
+def _best_case_text(n: int) -> str:
+    from .._detectable import best_case_fisher_p
+
+    return (
+        f"even {n}/{n} passing against 0/{n} gives p = "
+        f"{best_case_fisher_p(n):.2f} (Fisher exact, two-sided)"
+    )
 
 
 def _print_saturation_monitor(report: EvalReport) -> None:
@@ -228,14 +244,23 @@ def _print_saturation_monitor(report: EvalReport) -> None:
     # firing on 2 cases is noise.
     if not report.saturated or report.evaluated < 3:
         return
+    from .._detectable import any_change_detectable
+
     wilson_lower = report.pass_rate_ci()[0]
-    mde = report.min_detectable_regression
+    n = report.evaluated
+    if any_change_detectable(n):
+        mde = report.min_detectable_regression
+        sensitivity = (
+            f"the smallest regression this suite can detect at 80% power is "
+            f"[bold]~{mde * 100:.0f}pp[/] (from the observed pass rate, capped "
+            f"at 95%)"
+        )
+    else:
+        sensitivity = f"no regression is detectable: {_best_case_text(n)}"
     console.print(
         f"  [yellow]⚠ Saturated:[/] {report.passed}/{report.evaluated} trials "
         f"passed. All this run can claim is a pass rate ≥ {wilson_lower:.1%} "
-        f"(95% Wilson). At n={report.evaluated}, the smallest regression this "
-        f"suite can detect at 80% power is [bold]~{mde * 100:.0f}pp[/] (from the "
-        f"observed pass rate, capped at 95%) — a real 5pp "
+        f"(95% Wilson). At n={n}, {sensitivity} — a real 5pp "
         f"quality drop would look like noise. Graduate this suite to a "
         f"regression suite (purpose='regression') and add harder capability "
         f"tasks."

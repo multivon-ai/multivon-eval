@@ -63,7 +63,7 @@ _SAT = re.compile(
 )
 
 
-@pytest.mark.parametrize("n", [3, 5, 30, 81, 82])
+@pytest.mark.parametrize("n", [4, 5, 30, 81, 82])
 def test_both_figures_name_their_baseline(n, capsys):
     out = _printed(_saturated(n), capsys)
     power = _POWER.search(out)
@@ -75,10 +75,15 @@ def test_both_figures_name_their_baseline(n, capsys):
 
 
 def test_quickstart_size_figures(capsys):
-    # n = 3: 0.70 baseline gives 1.0 (capped), 0.95 baseline gives 0.4985.
+    # n = 3 printed "~100pp" and "~50pp" until P16; by Fisher's exact test no
+    # change is detectable below 4 cases per run, so neither line prints a
+    # figure there now (tests/test_power_tiny_n.py). n = 4 keeps both:
+    # 0.70 baseline gives 0.9078, 0.95 baseline gives 0.4318.
     out = _printed(_saturated(3), capsys)
-    assert _POWER.search(out).group(2) == "100"
-    assert _SAT.search(out).group(2) == "50"
+    assert _POWER.search(out) is None and _SAT.search(out) is None, out
+    out = _printed(_saturated(4), capsys)
+    assert _POWER.search(out).group(2) == "91" == str(_mde_pct(4, 0.70))
+    assert _SAT.search(out).group(2) == "43" == str(_mde_pct(4, 0.95))
 
 
 @pytest.mark.parametrize("n,power_pct,sat_pct", [(82, 20, 10), (83, None, 9)])
@@ -101,7 +106,7 @@ def test_large_saturated_suite_keeps_its_own_figure(capsys):
     assert int(_SAT.search(out).group(2)) == _mde_pct(100, 0.95)
 
 
-@pytest.mark.parametrize("passed,errors", [(3, 1), (3, 47)])
+@pytest.mark.parametrize("passed,errors", [(4, 1), (4, 47)])
 def test_errored_cases_each_figure_states_its_n(passed, errors, capsys):
     # Pins current behaviour, not an endorsement: the power warning computes
     # its figure from report.total, which counts cases with a model error,
