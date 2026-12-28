@@ -275,16 +275,55 @@ def digest_inputs(
 ) -> str:
     """Compact digest of accepted case inputs for batch-prompt steering.
 
-    First ``max_words`` words of each input, one per line, capped at the
-    ``max_entries`` most recent cases so the prompt stays bounded even at
-    N=500. Cheap diversity steering: later batches see what already
-    exists and are told not to duplicate it.
+    First ``max_words`` words of each input, one per line, at most
+    ``max_entries`` lines so the prompt stays bounded even at N=500. Cheap
+    diversity steering: later batches see what already exists and are told
+    not to duplicate it.
+
+    Above ``max_entries`` cases, the lines are spread evenly over all
+    accepted cases (first and newest included), not the newest only; a
+    tail window let later batches regenerate early cases, which the
+    duplicate gate then dropped. When every listed input starts with the
+    same ``_SHARED_PREFIX_MIN`` or more words, that prefix is printed once
+    and the lines show the words after it, so boilerplate such as "Given
+    the user query about billing, respond to:" does not fill every line.
     """
+    pool = list(cases)
+    if max_entries < 1 or not pool:
+        return ""
+    if len(pool) > max_entries:
+        if max_entries == 1:
+            pool = pool[-1:]
+        else:
+            step = (len(pool) - 1) / (max_entries - 1)
+            pool = [pool[round(i * step)] for i in range(max_entries)]
+    words = [(c.input or "").split() for c in pool]
+    shared = _shared_word_prefix(words) if len(words) > 1 else 0
     lines: list[str] = []
-    for case in list(cases)[-max_entries:]:
-        words = (case.input or "").split()
-        snippet = " ".join(words[:max_words])
-        if len(words) > max_words:
+    if shared >= _SHARED_PREFIX_MIN:
+        lines.append(
+            f'(every input below starts with "{" ".join(words[0][:shared])}";'
+            " only the rest is shown)"
+        )
+    else:
+        shared = 0
+    for w in words:
+        rest = w[shared:]
+        snippet = " ".join(rest[:max_words])
+        if len(rest) > max_words:
             snippet += " …"
         lines.append(f"- {snippet}")
     return "\n".join(lines)
+
+
+_SHARED_PREFIX_MIN = 3
+
+
+def _shared_word_prefix(word_lists: list[list[str]]) -> int:
+    """Length of the word prefix every list shares, leaving each list at
+    least one word so no line comes out empty."""
+    n = min(len(w) for w in word_lists) - 1
+    for i in range(max(n, 0)):
+        if any(w[i] != word_lists[0][i] for w in word_lists):
+            return i
+    return max(n, 0)

@@ -204,13 +204,49 @@ def test_digest_short_input_has_no_ellipsis():
     assert digest_inputs([EvalCase(input="short question")]) == "- short question"
 
 
-def test_digest_caps_entries_to_most_recent():
+def test_digest_spreads_entries_over_all_cases():
+    # Was a tail window (lines 90..99); early cases fell out of the prompt
+    # and later batches regenerated them (external review 2026-12-13, item 4).
     cases = [EvalCase(input=f"question number {i}") for i in range(100)]
     digest = digest_inputs(cases, max_entries=10)
     lines = digest.splitlines()
-    assert len(lines) == 10
-    assert lines[0] == "- question number 90"
-    assert lines[-1] == "- question number 99"
+    assert lines == [f"- question number {i}" for i in (0, 11, 22, 33, 44, 55, 66, 77, 88, 99)]
+
+
+def test_digest_spread_at_500_keeps_first_and_newest_and_no_repeats():
+    cases = [EvalCase(input=f"q{i}") for i in range(500)]
+    lines = digest_inputs(cases, max_entries=60).splitlines()
+    assert len(lines) == 60 == len(set(lines))
+    assert lines[0] == "- q0" and lines[-1] == "- q499"
+
+
+def test_digest_max_entries_one_and_zero():
+    cases = [EvalCase(input=f"q{i}") for i in range(5)]
+    assert digest_inputs(cases, max_entries=1) == "- q4"
+    assert digest_inputs(cases, max_entries=0) == ""
+    assert digest_inputs([]) == ""
+
+
+def test_digest_prints_shared_boilerplate_once():
+    stem = "Given the user query about billing, respond to:"
+    cases = [EvalCase(input=f"{stem} q{i} about refunds") for i in range(10)]
+    lines = digest_inputs(cases, max_words=8).splitlines()
+    assert lines[0] == f'(every input below starts with "{stem}"; only the rest is shown)'
+    assert lines[1:] == [f"- q{i} about refunds" for i in range(10)]
+
+
+def test_digest_keeps_short_shared_prefix():
+    cases = [EvalCase(input="What is the refund window?"),
+             EvalCase(input="What is a chargeback?")]
+    # Two shared words is below the threshold of three: nothing is stripped.
+    assert digest_inputs(cases) == "- What is the refund window?\n- What is a chargeback?"
+
+
+def test_digest_never_strips_a_whole_input():
+    cases = [EvalCase(input="a b c d"), EvalCase(input="a b c d e")]
+    lines = digest_inputs(cases).splitlines()
+    assert lines[1:] == ["- d", "- d e"]
+    assert lines[0].startswith('(every input below starts with "a b c";')
 
 
 # ─── GenerationReport ─────────────────────────────────────────────────────
