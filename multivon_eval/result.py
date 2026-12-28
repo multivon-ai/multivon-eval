@@ -243,7 +243,17 @@ class CalibrationResult:
         if self.by_evaluator:
             lines.append("  By evaluator:")
             for ev, stats in self.by_evaluator.items():
-                lines.append(f"    {ev}: agreement={stats['agreement']:.1%}  F1={stats['f1']:.1%}")
+                parts = []
+                if "agreement_low" in stats and "agreement_high" in stats:
+                    parts.append(f"95% CI {stats['agreement_low']:.1%}-"
+                                 f"{stats['agreement_high']:.1%}")
+                if "n" in stats:
+                    n_text = f"n={stats['n']}"
+                    if "pairs" in stats:
+                        n_text += f" decisions on {stats['pairs']} pairs, no interval"
+                    parts.append(n_text)
+                ci = f" ({', '.join(parts)})" if parts else ""
+                lines.append(f"    {ev}: agreement={stats['agreement']:.1%}{ci}  F1={stats['f1']:.1%}")
         return "\n".join(lines)
 
 
