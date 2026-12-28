@@ -187,7 +187,9 @@ class TestTerminalSaturationWarnings:
 
 class TestPowerWarningUnchanged:
     def test_power_warning_still_fires_on_small_unsaturated_suite(self, capsys):
-        report = _report([_cr(True), _cr(True), _cr(False)])
+        # 4 cases: below 4 per run no change is detectable and the warning
+        # prints no figure (tests/test_power_tiny_n.py).
+        report = _report([_cr(True), _cr(True), _cr(True), _cr(False)])
         print_report(report)
         out = capsys.readouterr().out
         assert "Power warning" in out
