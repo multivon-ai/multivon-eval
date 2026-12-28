@@ -4,8 +4,8 @@ Definitions (expected values are worked by hand from the confusion counts):
 - precision = tp / (tp + fp), undefined when the judge passed no pair;
 - recall = tp / (tp + fn), undefined when no pair is human-labelled pass;
 - F1 = 2tp / (2tp + fp + fn), the closed form of the harmonic mean, which
-  is 0 when tp = 0 and fp + fn > 0 and undefined only when every decision
-  is a true negative;
+  is 0 when tp = 0 and fp + fn > 0 and undefined only when tp = fp = fn = 0
+  (no pair labelled pass or passed by the judge);
 - agreement = (tp + tn) / n, undefined at n = 0.
 Before this change every undefined value was reported as 0.0, which reads
 as "the judge is always wrong".
@@ -74,7 +74,9 @@ def test_no_pairs_has_no_estimate():
     assert r.by_evaluator == {}
     text = str(r)
     assert "0 labeled cases" in text
-    assert "Agreement:  undefined" in text
+    assert "Agreement:  undefined (no decisions)" in text
+    assert "F1 Score:   undefined (no pair labelled pass or passed by the judge)" in text
+    assert "true negative" not in text
 
 
 def test_str_prints_undefined_instead_of_zero():
@@ -84,5 +86,5 @@ def test_str_prints_undefined_instead_of_zero():
     assert "F1 Score:   0.0%" in text
     text = str(_calibrate(tn=4))
     assert "Recall:     undefined (no pair is labelled pass)" in text
-    assert "F1 Score:   undefined (every decision is a true negative)" in text
+    assert "F1 Score:   undefined (no pair labelled pass or passed by the judge)" in text
     assert "F1=undefined" in text

@@ -951,8 +951,8 @@ class EvalSuite:
             decisions on one pair are not independent. The overall figures
             pool every evaluator's decisions and have no interval.
             Precision, recall, F1 and agreement are None where their
-            denominator is zero (no predicted pass, no labelled pass, only
-            true negatives, no decisions), not 0.0.
+            denominator is zero (no predicted pass, no labelled pass, no
+            pair labelled or predicted pass, no decisions), not 0.0.
 
         Example:
             result = suite.calibrate([

@@ -237,10 +237,10 @@ class CalibrationResult:
     def __str__(self) -> str:
         lines = [
             f"Judge Calibration — {self.n} labeled cases",
-            f"  Agreement:  {format_rate(self.agreement)}",
+            f"  Agreement:  {format_rate(self.agreement, 'no decisions')}",
             f"  Precision:  {format_rate(self.precision, 'the judge passed no pair')}",
             f"  Recall:     {format_rate(self.recall, 'no pair is labelled pass')}",
-            f"  F1 Score:   {format_rate(self.f1, 'every decision is a true negative')}",
+            f"  F1 Score:   {format_rate(self.f1, 'no pair labelled pass or passed by the judge')}",
         ]
         if self.by_evaluator:
             lines.append("  By evaluator:")
