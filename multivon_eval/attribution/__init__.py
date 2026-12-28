@@ -9,7 +9,7 @@ Scope (v1):
 
     A hardened calibration spike showed Haiku-based attribution failing
     catastrophically on mixed-cause regressions (HIGH-confidence-and-wrong,
-    14% rate). This package
+    a 14% rate; n and interval were not recorded in this repo). This package
     ships the structured-diff substrate; attribution itself is gated
     on a future non-prompt-change sidecar signal.
 
