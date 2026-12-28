@@ -245,7 +245,7 @@ print(result)
 
 ```
 Judge Calibration — 50 labeled cases
-  Agreement:  88.0%
+  Agreement:  86.0%
   Precision:  84.0%
   Recall:     91.0%
   F1 Score:   87.4%
@@ -257,9 +257,9 @@ Judge Calibration — 50 labeled cases
 Each evaluator line carries its n and a 95% Wilson interval on agreement,
 which assumes the labeled pairs are independent. The overall lines pool every
 evaluator's decisions on the same pairs, so they have no interval. Two
-evaluators with the same name share one line, which then judges each pair
-twice; that line shows its decision count and the number of pairs, and no
-interval.
+evaluators with the same name share one line. When both judge the same pair,
+that line counts the pair twice, so it shows its decision count and the number
+of pairs, and no interval.
 
 **Interpreting the results:**
 
