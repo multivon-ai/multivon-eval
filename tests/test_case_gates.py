@@ -235,6 +235,15 @@ def test_digest_prints_shared_boilerplate_once():
     assert lines[1:] == [f"- q{i} about refunds" for i in range(10)]
 
 
+def test_digest_header_is_one_line_on_top_of_max_entries():
+    stem = "Given the user query about billing, respond to:"
+    cases = [EvalCase(input=f"{stem} q{i}") for i in range(500)]
+    lines = digest_inputs(cases).splitlines()
+    # 60 inputs (the default max_entries) plus the one shared-prefix header.
+    assert len(lines) == 61
+    assert sum(1 for line in lines if line.startswith("- ")) == 60
+
+
 def test_digest_keeps_short_shared_prefix():
     cases = [EvalCase(input="What is the refund window?"),
              EvalCase(input="What is a chargeback?")]

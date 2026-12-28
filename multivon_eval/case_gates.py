@@ -276,7 +276,8 @@ def digest_inputs(
     """Compact digest of accepted case inputs for batch-prompt steering.
 
     First ``max_words`` words of each input, one per line, at most
-    ``max_entries`` lines so the prompt stays bounded even at N=500. Cheap
+    ``max_entries`` inputs (plus one header line when a shared prefix is
+    printed) so the prompt stays bounded even at N=500. Cheap
     diversity steering: later batches see what already exists and are told
     not to duplicate it.
 
