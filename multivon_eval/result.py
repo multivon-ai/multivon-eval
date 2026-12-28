@@ -5,6 +5,7 @@ import math
 from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any, TYPE_CHECKING
+from ._confusion import format_rate
 from .trials import TrialRecord
 from .case_manifest import trace_from_data, trace_to_data
 
@@ -226,19 +227,20 @@ class CaseResult:
 class CalibrationResult:
     """Judge accuracy against human-labeled ground truth."""
     n: int
-    agreement: float
-    precision: float
-    recall: float
-    f1: float
-    by_evaluator: dict[str, dict[str, float]] = field(default_factory=dict)
+    # None where the denominator is zero (see multivon_eval._confusion).
+    agreement: float | None
+    precision: float | None
+    recall: float | None
+    f1: float | None
+    by_evaluator: dict[str, dict[str, float | None]] = field(default_factory=dict)
 
     def __str__(self) -> str:
         lines = [
             f"Judge Calibration — {self.n} labeled cases",
-            f"  Agreement:  {self.agreement:.1%}",
-            f"  Precision:  {self.precision:.1%}",
-            f"  Recall:     {self.recall:.1%}",
-            f"  F1 Score:   {self.f1:.1%}",
+            f"  Agreement:  {format_rate(self.agreement)}",
+            f"  Precision:  {format_rate(self.precision, 'the judge passed no pair')}",
+            f"  Recall:     {format_rate(self.recall, 'no pair is labelled pass')}",
+            f"  F1 Score:   {format_rate(self.f1, 'every decision is a true negative')}",
         ]
         if self.by_evaluator:
             lines.append("  By evaluator:")
@@ -253,7 +255,8 @@ class CalibrationResult:
                         n_text += f" decisions on {stats['pairs']} pairs, no interval"
                     parts.append(n_text)
                 ci = f" ({', '.join(parts)})" if parts else ""
-                lines.append(f"    {ev}: agreement={stats['agreement']:.1%}{ci}  F1={stats['f1']:.1%}")
+                lines.append(f"    {ev}: agreement={format_rate(stats.get('agreement'))}{ci}"
+                             f"  F1={format_rate(stats.get('f1'))}")
         return "\n".join(lines)
 
 

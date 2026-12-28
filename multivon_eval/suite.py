@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, Any, Callable, Awaitable
 from .case import EvalCase
 from .trials import attach_trial, capture_case
 from .exceptions import JudgeUnavailable
+from ._confusion import confusion_rates
 from .experiments import wilson_interval
 from .dependencies import finish_lock
 from .execution_evidence import execution_snapshot
@@ -949,6 +950,9 @@ class EvalSuite:
             (labeled pairs it judged) and has no interval, since two
             decisions on one pair are not independent. The overall figures
             pool every evaluator's decisions and have no interval.
+            Precision, recall, F1 and agreement are None where their
+            denominator is zero (no predicted pass, no labelled pass, only
+            true negatives, no decisions), not 0.0.
 
         Example:
             result = suite.calibrate([
@@ -986,23 +990,13 @@ class EvalSuite:
                 else:
                     tn += 1; counts["tn"] += 1
 
-        total = tp + fp + fn + tn
-        agreement = (tp + tn) / total if total > 0 else 0.0
-        precision = tp / (tp + fp) if (tp + fp) > 0 else 0.0
-        recall = tp / (tp + fn) if (tp + fn) > 0 else 0.0
-        f1 = 2 * precision * recall / (precision + recall) if (precision + recall) > 0 else 0.0
+        overall = confusion_rates(tp, fp, fn, tn)
 
-        ev_stats: dict[str, dict[str, float]] = {}
+        ev_stats: dict[str, dict[str, float | None]] = {}
         for ev_name, c in by_ev.items():
             _total = c["tp"] + c["fp"] + c["fn"] + c["tn"]
-            _agr = (c["tp"] + c["tn"]) / _total if _total > 0 else 0.0
-            _prec = c["tp"] / (c["tp"] + c["fp"]) if (c["tp"] + c["fp"]) > 0 else 0.0
-            _rec = c["tp"] / (c["tp"] + c["fn"]) if (c["tp"] + c["fn"]) > 0 else 0.0
-            _f1 = 2 * _prec * _rec / (_prec + _rec) if (_prec + _rec) > 0 else 0.0
-            row: dict[str, float] = {
-                "n": _total,
-                "agreement": round(_agr, 4),
-            }
+            rates = confusion_rates(c["tp"], c["fp"], c["fn"], c["tn"])
+            row: dict[str, float | None] = {"n": _total, "agreement": rates["agreement"]}
             if ev_name in shared_names:
                 # More than one decision on some pair: the decisions are not
                 # independent trials, so no interval (as for the pooled figure).
@@ -1012,17 +1006,10 @@ class EvalSuite:
                 _low, _high = wilson_interval(c["tp"] + c["tn"], _total)
                 row["agreement_low"] = round(_low, 4)
                 row["agreement_high"] = round(_high, 4)
-            row.update(precision=round(_prec, 4), recall=round(_rec, 4), f1=round(_f1, 4))
+            row.update(precision=rates["precision"], recall=rates["recall"], f1=rates["f1"])
             ev_stats[ev_name] = row
 
-        return CalibrationResult(
-            n=len(labeled_pairs),
-            agreement=round(agreement, 4),
-            precision=round(precision, 4),
-            recall=round(recall, 4),
-            f1=round(f1, 4),
-            by_evaluator=ev_stats,
-        )
+        return CalibrationResult(n=len(labeled_pairs), by_evaluator=ev_stats, **overall)
 
     def _run_parallel(
         self,
