@@ -8,6 +8,7 @@ external task outcomes require separate measurements.
 from __future__ import annotations
 
 import json
+from collections import Counter
 
 from ..case import AgentStep, EvalCase
 from ..judge import JudgeConfig, resolve_judge
@@ -123,6 +124,7 @@ class ToolCallAccuracy(Evaluator):
                 f"Unexpected tool calls — expected none, got: {actual_calls}",
             )
 
+        missing, out_of_order = [], []
         if self.require_order:
             # Ordered match is a subsequence test, not a positional one: the
             # agent is allowed to take extra steps around the expected ones.
@@ -136,7 +138,11 @@ class ToolCallAccuracy(Evaluator):
                     consumed.append(a)
             matches = len(consumed)
             score = matches / len(expected)
-            missing = remaining
+            # An unmatched tool with a spare call in the trace was called out of order.
+            spare = Counter(actual_calls) - Counter(consumed)
+            for name in remaining:
+                (out_of_order if spare[name] > 0 else missing).append(name)
+                spare[name] -= 1
             unexpected = [a for a in actual_calls if a not in expected]
         else:
             # Unordered: fraction of expected tools that were called
@@ -159,6 +165,8 @@ class ToolCallAccuracy(Evaluator):
         reasons = [f"Called: {actual_calls}", f"Expected: {expected}"]
         if missing:
             reasons.append(f"Missing tools: {missing}")
+        if out_of_order:
+            reasons.append(f"Called out of order: {out_of_order}")
         if unexpected:
             reasons.append(f"Unexpected tools: {unexpected}")
         if self.penalize_unexpected:
