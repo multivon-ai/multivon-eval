@@ -62,3 +62,19 @@ def test_huge_int_expected_output_does_not_overflow():
     big = 10 ** 400  # math.isfinite(big) raises OverflowError
     assert gate_well_formed(EvalCase(input="q", expected_output=big)).passed
     assert _case_well_formed({"input": "q", "expected_output": big})
+
+
+def test_non_dict_metadata_is_not_a_label_and_does_not_crash():
+    assert _case_well_formed({"input": "q", "metadata": ["x"]}) is False
+
+
+def test_failure_reason_says_label_not_text():
+    r = gate_well_formed(EvalCase(input="q", metadata={"expected": None}))
+    assert r.passed is False
+    assert r.reason == "no expected_output and no expected-behavior label in metadata"
+
+
+def test_input_checks_still_differ():
+    # Documented in the changelog: only the expected-behavior half is shared.
+    assert gate_well_formed(EvalCase(input=123, expected_output="ok")).passed is False
+    assert _case_well_formed({"input": 123, "expected_output": "ok"}) is True

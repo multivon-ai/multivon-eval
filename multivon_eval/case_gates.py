@@ -5,7 +5,7 @@ bootstrap --n-seed-cases N``) has to earn its place through a gate
 pipeline before it lands in ``seed_cases.jsonl``:
 
 1. :func:`gate_well_formed` — structural, free. Non-empty input and an
-   expected behavior (``expected_output`` or expected-behavior text in
+   expected behavior (``expected_output`` or an expected-behavior label in
    metadata).
 2. :func:`gate_duplicate` — deterministic, free. Loose-normalized
    identity OR token-overlap Jaccard ≥ 0.85 against every case accepted
@@ -171,12 +171,21 @@ def gate_well_formed(case: EvalCase) -> GateResult:
     behavior — either ``expected_output`` or an expected-behavior value in
     metadata (``expected_behavior`` / ``expected_response`` / …).
 
+    ``expected_output`` counts unless it is None, blank text, or a NaN or
+    inf float; lists, dicts and other objects there count (an empty list
+    can mean "no tool calls").
+
     A metadata value counts when it is non-blank text, a bool, an int or a
     finite float, so ``{"expected": False}`` passes just as
-    ``expected_output=False`` does. None, NaN, inf, lists and dicts do not
-    count. NumPy ``int64`` and ``bool_`` are rejected (they do not subclass
-    ``int`` or ``bool``); ``float64`` subclasses ``float`` and counts.
-    ``expected_output`` of NaN or inf does not count either.
+    ``expected_output=False`` does. In metadata, None, NaN, inf, lists and
+    dicts do not count. NumPy ``int64`` and ``bool_`` are rejected (they do
+    not subclass ``int`` or ``bool``); ``float64`` subclasses ``float`` and
+    counts.
+
+    The expected-behavior rule is shared with ``input_gate``'s
+    ``well_formed_rate`` through ``has_expected_behavior``. The input check
+    is not: this gate wants a non-blank ``str``, while ``input_gate``
+    stringifies the input first.
     """
     if not isinstance(case.input, str) or not case.input.strip():
         return GateResult("well_formed", False, "empty input")
@@ -186,7 +195,7 @@ def gate_well_formed(case: EvalCase) -> GateResult:
 
     return GateResult(
         "well_formed", False,
-        "no expected_output and no expected-behavior text in metadata",
+        "no expected_output and no expected-behavior label in metadata",
     )
 
 
