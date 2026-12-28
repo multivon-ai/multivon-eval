@@ -29,11 +29,19 @@ def test_metadata_label_matches_expected_output_rule(label):
     assert as_output.passed and as_meta.passed
 
 
-@pytest.mark.parametrize("label", [None, "", "   ", [], {}, ["a"], {"a": 1}])
+@pytest.mark.parametrize(
+    "label",
+    [None, "", "   ", [], {}, ["a"], {"a": 1},
+     float("nan"), float("inf"), float("-inf")],
+)
 def test_missing_blank_or_container_metadata_label_still_fails(label):
     res = gate_well_formed(EvalCase(input="q", metadata={"expected": label}))
     assert not res.passed
     assert "expected" in res.reason
+
+
+def test_huge_int_label_passes_without_overflow():
+    assert gate_well_formed(EvalCase(input="q", metadata={"expected": 10**400})).passed
 
 
 def test_mutants_of_a_false_labelled_case_are_kept():
