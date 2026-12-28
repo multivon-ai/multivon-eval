@@ -5,7 +5,7 @@ bootstrap --n-seed-cases N``) has to earn its place through a gate
 pipeline before it lands in ``seed_cases.jsonl``:
 
 1. :func:`gate_well_formed` — structural, free. Non-empty input and an
-   expected behavior (``expected_output`` or expected-behavior text in
+   expected behavior (``expected_output`` or an expected-behavior label in
    metadata).
 2. :func:`gate_duplicate` — deterministic, free. Loose-normalized
    identity OR token-overlap Jaccard ≥ 0.85 against every case accepted
@@ -148,32 +148,54 @@ def _is_label(v: object) -> bool:
     return isinstance(v, float) and math.isfinite(v)
 
 
+def has_expected_behavior(expected_output: object, metadata: object) -> bool:
+    """The one rule for "this case says what should happen".
+
+    ``expected_output`` counts unless it is None, blank text or a NaN/inf
+    float; otherwise a metadata expected-behavior key must hold a label
+    (see :func:`_is_label`). Shared by :func:`gate_well_formed` and
+    ``input_gate`` so the two cannot drift apart again.
+    """
+    if expected_output is not None:
+        if isinstance(expected_output, float):
+            if math.isfinite(expected_output):
+                return True
+        elif str(expected_output).strip():
+            return True
+    meta = metadata if isinstance(metadata, dict) else {}
+    return any(_is_label(meta.get(key)) for key in _EXPECTED_BEHAVIOR_KEYS)
+
+
 def gate_well_formed(case: EvalCase) -> GateResult:
     """A case is well-formed iff it has a non-empty input AND an expected
     behavior — either ``expected_output`` or an expected-behavior value in
     metadata (``expected_behavior`` / ``expected_response`` / …).
 
+    ``expected_output`` counts unless it is None, blank text, or a NaN or
+    inf float; lists, dicts and other objects there count (an empty list
+    can mean "no tool calls").
+
     A metadata value counts when it is non-blank text, a bool, an int or a
     finite float, so ``{"expected": False}`` passes just as
-    ``expected_output=False`` does. None, NaN, inf, lists and dicts do not
-    count. NumPy ``int64`` and ``bool_`` are rejected (they do not subclass
-    ``int`` or ``bool``); ``float64`` subclasses ``float`` and counts.
+    ``expected_output=False`` does. In metadata, None, NaN, inf, lists and
+    dicts do not count. NumPy ``int64`` and ``bool_`` are rejected (they do
+    not subclass ``int`` or ``bool``); ``float64`` subclasses ``float`` and
+    counts.
+
+    The expected-behavior rule is shared with ``input_gate``'s
+    ``well_formed_rate`` through ``has_expected_behavior``. The input check
+    is not: this gate wants a non-blank ``str``, while ``input_gate``
+    stringifies the input first.
     """
     if not isinstance(case.input, str) or not case.input.strip():
         return GateResult("well_formed", False, "empty input")
 
-    if case.expected_output is not None and str(case.expected_output).strip():
+    if has_expected_behavior(case.expected_output, case.metadata):
         return GateResult("well_formed", True)
-
-    meta = case.metadata or {}
-    for key in _EXPECTED_BEHAVIOR_KEYS:
-        v = meta.get(key)
-        if _is_label(v):
-            return GateResult("well_formed", True)
 
     return GateResult(
         "well_formed", False,
-        "no expected_output and no expected-behavior text in metadata",
+        "no expected_output and no expected-behavior label in metadata",
     )
 
 

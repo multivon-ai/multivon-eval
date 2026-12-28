@@ -40,7 +40,7 @@ from dataclasses import dataclass, field
 
 from . import _pii_scan
 from .attribution.fingerprint import loose_normalize_text
-from .case_gates import token_jaccard
+from .case_gates import has_expected_behavior, token_jaccard
 from .discover import CALIBRATION_MIN_TRACES
 
 # Near-duplicate Jaccard threshold (matches case_gates dedupe semantics).
@@ -339,21 +339,9 @@ def _case_well_formed(c) -> bool:
     if not _case_input(c).strip():
         return False
     if isinstance(c, dict):
-        exp = c.get("expected_output")
-        if isinstance(exp, str) and exp.strip():
-            return True
-        meta = c.get("metadata") or {}
-    else:
-        exp = getattr(c, "expected_output", None)
-        if isinstance(exp, str) and exp.strip():
-            return True
-        meta = getattr(c, "metadata", None) or {}
-    for key in ("expected_behavior", "expected_behaviour",
-                "expected_response", "expected"):
-        v = meta.get(key)
-        if isinstance(v, str) and v.strip():
-            return True
-    return False
+        return has_expected_behavior(c.get("expected_output"), c.get("metadata"))
+    return has_expected_behavior(getattr(c, "expected_output", None),
+                                 getattr(c, "metadata", None))
 
 
 def _measure_well_formed_rate(cases: list) -> SignalFinding:
