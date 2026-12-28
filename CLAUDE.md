@@ -24,8 +24,18 @@ CI equivalent: `python3 -m pytest tests/ --ignore=tests/test_integrations_live.p
 - Keep files under 500 lines.
 - Comments only for non-obvious WHY, never restating the code.
 - Honesty rules apply to code, docs, and commit messages alike: no
-  unverifiable claims; every reported number carries a CI or an explicit n;
-  prefer an honest UNKNOWN over a confident wrong answer.
+  unverifiable claims; prefer an honest `UNKNOWN` over a confident wrong
+  answer.
+- Every reported measurement carries its n and a confidence interval. A
+  measurement is an aggregate estimate (a rate, mean, percentile or
+  difference between runs) over evaluation cases or repeated trials. A single
+  case's score is an observation and a plain count is the n; neither needs an
+  interval. A proportion over independent cases, such as a pass rate, has a
+  Wilson interval even at n = 1. Trials of the same case are correlated, so
+  resample cases, not trials (the cluster bootstrap in `passk.py`). If no
+  interval can be computed (for example the mean of a continuous score from
+  one case), report the value, its n, and the interval as `UNKNOWN`. At
+  n = 0, report n = 0 and no estimate.
 - Commit identity: `Multivon <hello@multivon.ai>`. No `Co-Authored-By`
   trailers.
 - For a behavior change, add a fragment `changelog.d/<topic>.md` (see
