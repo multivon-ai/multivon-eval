@@ -2,10 +2,10 @@
 
 Definitions (expected values are worked by hand from the confusion counts):
 - precision = tp / (tp + fp), undefined when the judge passed no pair;
-- recall = tp / (tp + fn), undefined when no pair is human-labelled pass;
+- recall = tp / (tp + fn), undefined when no judged pair is human-labeled pass;
 - F1 = 2tp / (2tp + fp + fn), the closed form of the harmonic mean, which
   is 0 when tp = 0 and fp + fn > 0 and undefined only when tp = fp = fn = 0
-  (no pair labelled pass or passed by the judge);
+  (no judged pair labeled pass or passed by the judge);
 - agreement = (tp + tn) / n, undefined at n = 0.
 Before this change every undefined value was reported as 0.0, which reads
 as "the judge is always wrong".
@@ -15,6 +15,8 @@ from __future__ import annotations
 import pytest
 
 from multivon_eval import EvalCase, EvalSuite
+from multivon_eval.evaluators.base import Evaluator
+from multivon_eval.result import EvalResult
 from multivon_eval.evaluators.deterministic import NotEmpty
 
 
@@ -75,8 +77,34 @@ def test_no_pairs_has_no_estimate():
     text = str(r)
     assert "0 labeled cases" in text
     assert "Agreement:  undefined (no decisions)" in text
-    assert "F1 Score:   undefined (no pair labelled pass or passed by the judge)" in text
+    assert "F1 Score:   undefined (no judged pair labeled pass or passed by the judge)" in text
     assert "true negative" not in text
+
+
+class _SkipAll(Evaluator):
+    name = "skip_all"
+
+    def evaluate(self, case, output):
+        return EvalResult(evaluator=self.name, score=1.0, passed=True,
+                          reason="", metadata={"skipped": True})
+
+
+def test_pairs_present_but_every_evaluator_skips():
+    # One pair labeled pass, one labeled fail; no decision is recorded, so
+    # there is nothing to measure. The reasons must not claim that no pair
+    # is labeled pass: one is, it just was not judged.
+    pairs = [(EvalCase("c0"), "text", True), (EvalCase("c1"), "text", False)]
+    r = EvalSuite("cal").add_evaluator(_SkipAll()).calibrate(pairs)
+    assert r.n == len(pairs)
+    assert r.agreement is None
+    assert r.precision is None and r.recall is None and r.f1 is None
+    assert r.by_evaluator == {}
+    text = str(r)
+    assert "2 labeled cases" in text
+    assert "Agreement:  undefined (no decisions)" in text
+    assert "Precision:  undefined (the judge passed no pair)" in text
+    assert "Recall:     undefined (no judged pair is labeled pass)" in text
+    assert "F1 Score:   undefined (no judged pair labeled pass or passed by the judge)" in text
 
 
 def test_str_prints_undefined_instead_of_zero():
@@ -85,6 +113,6 @@ def test_str_prints_undefined_instead_of_zero():
     assert "Recall:     0.0%" in text
     assert "F1 Score:   0.0%" in text
     text = str(_calibrate(tn=4))
-    assert "Recall:     undefined (no pair is labelled pass)" in text
-    assert "F1 Score:   undefined (no pair labelled pass or passed by the judge)" in text
+    assert "Recall:     undefined (no judged pair is labeled pass)" in text
+    assert "F1 Score:   undefined (no judged pair labeled pass or passed by the judge)" in text
     assert "F1=undefined" in text

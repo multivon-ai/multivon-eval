@@ -13,9 +13,10 @@ def _ratio(num: int, den: int) -> float | None:
 def confusion_rates(tp: int, fp: int, fn: int, tn: int) -> dict[str, float | None]:
     """F1 uses the closed form 2tp / (2tp + fp + fn), which equals the
     harmonic mean of precision and recall where both are defined, is 0 when
-    tp = 0 and fp + fn > 0, and is None only when tp = fp = fn = 0: no pair
-    was labelled pass or passed by the judge (only true negatives, or no
-    decisions at all)."""
+    tp = 0 and fp + fn > 0, and is None only when tp = fp = fn = 0: no
+    judged pair was labeled pass or passed by the judge (only true
+    negatives, or no decisions at all). The counts are decisions: a pair
+    an evaluator skipped is not in them."""
     return {
         "agreement": _ratio(tp + tn, tp + fp + fn + tn),
         "precision": _ratio(tp, tp + fp),
