@@ -24,6 +24,7 @@ is modeled on pdfhell's gate pattern conceptually.
 """
 from __future__ import annotations
 
+import math
 import unicodedata
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
@@ -138,10 +139,25 @@ class GenerationReport:
 # ─── Gate 1: well-formed (structural, free) ───────────────────────────────
 
 
+def _is_label(v: object) -> bool:
+    if isinstance(v, str):
+        return bool(v.strip())
+    if isinstance(v, (bool, int)):
+        return True
+    # math.isfinite on a huge int raises OverflowError, so only floats get here.
+    return isinstance(v, float) and math.isfinite(v)
+
+
 def gate_well_formed(case: EvalCase) -> GateResult:
     """A case is well-formed iff it has a non-empty input AND an expected
-    behavior — either ``expected_output`` or expected-behavior text in
+    behavior — either ``expected_output`` or an expected-behavior value in
     metadata (``expected_behavior`` / ``expected_response`` / …).
+
+    A metadata value counts when it is non-blank text, a bool, an int or a
+    finite float, so ``{"expected": False}`` passes just as
+    ``expected_output=False`` does. None, NaN, inf, lists and dicts do not
+    count. NumPy ``int64`` and ``bool_`` are rejected (they do not subclass
+    ``int`` or ``bool``); ``float64`` subclasses ``float`` and counts.
     """
     if not isinstance(case.input, str) or not case.input.strip():
         return GateResult("well_formed", False, "empty input")
@@ -152,7 +168,7 @@ def gate_well_formed(case: EvalCase) -> GateResult:
     meta = case.metadata or {}
     for key in _EXPECTED_BEHAVIOR_KEYS:
         v = meta.get(key)
-        if isinstance(v, str) and v.strip():
+        if _is_label(v):
             return GateResult("well_formed", True)
 
     return GateResult(
