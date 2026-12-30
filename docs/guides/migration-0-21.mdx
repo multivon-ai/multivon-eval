@@ -1,0 +1,66 @@
+---
+title: What's new in 0.21
+description: Corrections to the pairwise verdict and two interval functions, an exact upper bound for leak rates, and Anthropic judges that work on the current SDK.
+---
+
+Version 0.21.0 is mostly corrections. Three of them can change a number or a
+verdict you already reported. The full list is in `CHANGELOG.md`.
+
+```bash
+pip install --upgrade "multivon-eval==0.21.0"
+```
+
+## Pairwise reports: no winner without p < 0.05
+
+`suite.run_pairwise()` used to print the model with more wins as the verdict,
+even when the sign test was not significant. Three wins to one printed
+"Verdict: A (p=0.617, not significant)". The verdict is now
+"No significant difference" unless p < 0.05.
+
+- `PairwiseReport.p_value()` is the exact two-sided sign test for up to 100
+  decided pairs (3 to 1 gives 0.625). Above 100 it uses the continuity-corrected
+  approximation that `mcnemar_test` uses.
+- It returns `None` when no pair was decided. Code that compares it with a number
+  must handle `None`.
+- A judge call that fails is recorded as `winner="Error"` and counted in
+  `PairwiseReport.errors`. It used to count as a tie. If every call fails,
+  `run_pairwise` emits a `RuntimeWarning`.
+- The judge's first line must be `A`, `B` or `Tie`. "ANSWER: B" used to count as
+  a win for A. Replies like "B is better" now count as errors.
+
+If you reported a win count from an earlier version, rerun the comparison.
+
+## Intervals
+
+- `bayesian_interval` above n = 100 now uses exact Beta quantiles. 0 passes in
+  101 gave (0.0, 0.0286) before and gives (0.0002, 0.0355) now.
+- `wilson_interval(0, n)` and `wilson_interval(n, n)` return exactly 0.0 and 1.0
+  as bounds. The old code missed by about 1e-16.
+- New `clopper_pearson_interval(pass_count, n, confidence=0.95, alternative="two-sided")`.
+  Use `alternative="upper"` for a leak or attack success rate: 0 hits in 100
+  gives an upper bound of 0.0295 at 95%. The two-sided interval gives 0.0362.
+  The interval assumes independent cases. Cases built from one template are
+  correlated and the bound is too narrow for them.
+
+```python
+from multivon_eval import clopper_pearson_interval
+
+lo, hi = clopper_pearson_interval(0, 100, alternative="upper")
+```
+
+## Anthropic judges
+
+With `anthropic` SDK 2.0.0 or later, every Anthropic judge call failed with a 400
+on `temperature`. Judges now send no sampling parameters, so a case can get a
+different verdict on another run. Replies are read from their text blocks, and a
+reply with no text raises an error that names the stop reason.
+
+## Smaller changes
+
+- Small-suite warnings name their baseline and print points ("~50pp"), not "%".
+- `generate_adversarial_cases` and `discover` use the judge's `base_url`, so a
+  local Ollama or vLLM judge no longer sends generation calls to api.openai.com.
+- Google judges count thinking tokens in `report.costs`.
+- `multivon-eval doctor` has a "judge" row and says when no judge is reachable.
+- Vision calls report token usage. A vision reply with no text raises
+  `JudgeUnavailable` instead of returning an empty string.
