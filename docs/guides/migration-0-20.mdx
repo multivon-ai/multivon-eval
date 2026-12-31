@@ -4,8 +4,10 @@ description: Open-weights judges now score, the first open-weights calibration r
 ---
 
 Version 0.20.0 is a smaller release than 0.19. Nothing here changes how existing
-reports are read. Two things can change a run: reasoning judges now get a larger
-token cap, and the multimodal evaluators warn on unbound image references.
+reports are read. Four things can change a run: reasoning judges get a larger
+token cap, the multimodal evaluators warn on unbound image references, bound
+media with mismatched bytes or no resolver raises before the judge call, and an
+unrecognised vision model name is sent to the provider instead of being refused.
 
 ```bash
 pip install --upgrade "multivon-eval==0.20.0"
@@ -25,9 +27,17 @@ call's own budget for claim extraction. An explicit cap at or above the floor is
 never raised.
 
 If you use a reasoning model that is not on that list and every verdict is
-unknown, the error now names the token cap as the likely cause. Adding the model
-prefix to the constant is the fix for now. `JudgeConfig.max_tokens` does not
-raise a per-call cap, so there is no setting for it yet.
+unknown, the error now names the token cap as the likely cause. Until there is a
+setting for it, you can add the prefix at runtime. The constant is private and
+may change, so treat this as a stopgap:
+
+```python
+from multivon_eval.evaluators import llm_judge
+
+llm_judge._REASONING_MODEL_PREFIXES += ("mymodel",)
+```
+
+`JudgeConfig.max_tokens` does not raise a per-call cap.
 
 ## First open-weights calibration rows
 
@@ -35,8 +45,9 @@ raise a per-call cap, so there is no setting for it yet.
 not from Anthropic or OpenAI: `gemma-4-31b-it`, measured against Google's hosted
 serving of the weights. Self-hosted or quantised copies of the same checkpoint
 are a different configuration and are not covered. These are development fits
-with no held-out estimate. The CHANGELOG entry for 0.20.0 gives the thresholds,
-the n for each row, and the file with the full run.
+with no held-out estimate. The rows cover hallucination and relevance. The
+[CHANGELOG entry for 0.20.0](https://github.com/multivon-ai/multivon-eval/blob/main/CHANGELOG.md#0200--2026-09-21)
+gives the thresholds, the n for each row, and the file with the full run.
 
 No faithfulness row is shipped for this judge: it could not complete the
 calibration protocol on two items, and a threshold fitted to the items it did
