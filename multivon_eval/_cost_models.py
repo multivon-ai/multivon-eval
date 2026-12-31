@@ -29,7 +29,11 @@ class ModelPricing:
 # https://developers.openai.com/api/docs/models/gpt-4o
 # https://developers.openai.com/api/docs/models/gpt-4.1
 #
-# Claude 5.x rows read from the Anthropic page above on 2026-12-26. Claude
+# Claude 5.x prices read from the Anthropic pricing page above on 2026-12-26.
+# The API ids are the exact strings in the "Claude API ID" column of
+# https://platform.claude.com/docs/en/models/overview, read
+# 2026-12-28. They carry no date suffix and that page lists them as pinned
+# snapshots, so lookup stays an exact match like the rest of the table. Claude
 # Haiku 5.5 is left out: its rate depends on prompt length (up to or over
 # 100,000 tokens), which one flat rate cannot express.
 _CATALOG: dict[str, ModelPricing] = {
