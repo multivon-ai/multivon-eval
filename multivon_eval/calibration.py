@@ -2,7 +2,7 @@
 Per-judge threshold calibration for LLM-as-judge evaluators.
 
 Calibrated thresholds are loaded from a versioned JSON file shipped with
-the package (`_calibration_data/v1.json`). Each entry carries provenance:
+the package (`_calibration_data/v1.json` and `v2.json`). Each entry carries provenance:
 the dataset it was measured against, a dataset label (the ``dataset_hash``
 field; every row in the shipped v1 and v2 tables holds a short label such
 as ``halueval-qa-2024-100c``, not a content hash, although
@@ -56,8 +56,8 @@ _DEFAULT_THRESHOLD = 0.7
 # 0.05 (``THRESHOLD_RANGE`` in benchmarks/run_threshold_calibration.py, the
 # methodology string in benchmarks/run_calibration_v2.py). This is the grid of
 # the shipped v1 and v2 tables only; a table swept over another range must
-# carry its own bounds, and test_calibration_flags.py fails if v2's
-# methodology string stops naming this range.
+# carry its own bounds, and test_calibration_flags.py fails when a table
+# other than v1 or v2 ships or v2's methodology stops naming this range.
 SWEEP_MIN = 0.30
 SWEEP_MAX = 0.90
 
@@ -123,7 +123,7 @@ class CalibrationEntry:
     the shipped tables, not a content hash. :attr:`at_grid_edge` and
     :attr:`perfect_in_sample_f1` flag two cases where the row says little
     about where the best threshold lies; both are derived from the row and
-    are not stored in the JSON. Neither flag being set does not mean the
+    are not stored in the JSON. Both flags being false does not mean the
     threshold is pinned down: the table records no ties or plateaus.
     """
 

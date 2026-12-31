@@ -24,17 +24,46 @@ def _entry(threshold: float, f1: float | None) -> CalibrationEntry:
     )
 
 
-def test_sweep_bounds_match_the_v2_methodology():
-    raw = json.loads(resources.files("multivon_eval._calibration_data")
-                     .joinpath("v2.json").read_text(encoding="utf-8"))
-    assert "[0.30..0.90]" in raw["methodology"]
+def _methodology(name: str) -> str:
+    data = resources.files("multivon_eval._calibration_data")
+    return json.loads(data.joinpath(name).read_text(encoding="utf-8"))["methodology"]
+
+
+def test_sweep_bounds_match_every_shipped_table():
+    # SWEEP_MIN/SWEEP_MAX hold for v1 and v2 only. A new table fails here
+    # until its sweep range is checked and at_grid_edge learns its bounds.
+    data = resources.files("multivon_eval._calibration_data")
+    tables = {p.name for p in data.iterdir() if p.name.endswith(".json")}
+    assert tables == {"v1.json", "v2.json"}
+    assert "[0.30..0.90]" in _methodology("v2.json")
+    # v1 names the script whose THRESHOLD_RANGE is 0.30..0.90 in 0.05 steps.
+    v1 = _methodology("v1.json")
+    assert "run_threshold_calibration.py" in v1 and "0.05" in v1
     assert (SWEEP_MIN, SWEEP_MAX) == (0.30, 0.90)
+
+
+def test_v1_counts():
+    # Read off v1.json by hand: 15 rows, 6 without F1 (claude-opus-4-7 and
+    # gpt-4o for each of the three evaluators), 8 at 0.3 or 0.9, 2 with F1 1.0.
+    entries = load_calibration(version="v1").entries
+    assert len(entries) == 15
+    assert sum(e.f1 is None for e in entries) == 6
+    assert sum(e.at_grid_edge is None for e in entries) == 6
+    assert sum(e.at_grid_edge is True for e in entries) == 8
+    assert sum(e.perfect_in_sample_f1 is True for e in entries) == 2
+
+
+def test_dataset_hash_is_a_label_in_shipped_tables():
+    for version in ("v1", "v2"):
+        for e in load_calibration(version=version).entries:
+            assert e.dataset_hash.endswith("c"), e.dataset_hash
+            assert len(e.dataset_hash) < 64
 
 
 def test_v2_counts():
     entries = load_calibration(version="v2").entries
     assert len(entries) == 20
-    assert sum(e.at_grid_edge for e in entries) == 13
+    assert sum(e.at_grid_edge is True for e in entries) == 13
     assert sum(e.perfect_in_sample_f1 is True for e in entries) == 6
     assert all(e.perfect_in_sample_f1 is not None for e in entries)
 

@@ -7,8 +7,8 @@
   is 1.0 (6 of the 20 v2 rows): the judge separated the labels completely
   on the calibration data, so any other separating threshold scores the
   same and the data cannot prefer the shipped one. Both are `None` when the
-  row has no F1. Neither flag being false means the threshold is pinned
-  down. Neither is stored in the JSON tables; thresholds and data are
+  row has no F1. Both flags being false does not mean the threshold is
+  pinned down: the table records no ties or plateaus. Neither is stored in the JSON tables; thresholds and data are
   unchanged.
 - Correction: the module docstring called `dataset_hash` a "dataset content
   hash". Every row in the shipped v1 and v2 tables holds a short label such
