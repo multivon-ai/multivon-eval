@@ -204,13 +204,84 @@ def test_digest_short_input_has_no_ellipsis():
     assert digest_inputs([EvalCase(input="short question")]) == "- short question"
 
 
-def test_digest_caps_entries_to_most_recent():
+def test_digest_spreads_entries_over_all_cases():
+    # Was a tail window (lines 90..99); early cases fell out of the prompt
+    # and later batches regenerated them (external review 2026-12-13, item 4).
     cases = [EvalCase(input=f"question number {i}") for i in range(100)]
     digest = digest_inputs(cases, max_entries=10)
     lines = digest.splitlines()
-    assert len(lines) == 10
-    assert lines[0] == "- question number 90"
-    assert lines[-1] == "- question number 99"
+    assert lines == [f"- question number {i}" for i in (0, 11, 22, 33, 44, 55, 66, 77, 88, 99)]
+
+
+def test_digest_spread_at_500_keeps_first_and_newest_and_no_repeats():
+    cases = [EvalCase(input=f"q{i}") for i in range(500)]
+    lines = digest_inputs(cases, max_entries=60).splitlines()
+    assert len(lines) == 60 == len(set(lines))
+    assert lines[0] == "- q0" and lines[-1] == "- q499"
+
+
+def test_digest_max_entries_one_and_zero():
+    cases = [EvalCase(input=f"q{i}") for i in range(5)]
+    assert digest_inputs(cases, max_entries=1) == "- q4"
+    assert digest_inputs(cases, max_entries=0) == ""
+    assert digest_inputs([]) == ""
+
+
+def test_digest_prints_shared_boilerplate_once():
+    stem = "Given the user query about billing, respond to:"
+    cases = [EvalCase(input=f"{stem} q{i} about refunds") for i in range(10)]
+    lines = digest_inputs(cases, max_words=8).splitlines()
+    assert lines[0] == f'(every input below starts with "{stem}"; only the rest is shown)'
+    assert lines[1:] == [f"- q{i} about refunds" for i in range(10)]
+
+
+def test_digest_header_is_one_line_on_top_of_max_entries():
+    stem = "Given the user query about billing, respond to:"
+    cases = [EvalCase(input=f"{stem} q{i}") for i in range(500)]
+    lines = digest_inputs(cases).splitlines()
+    # 60 inputs (the default max_entries) plus the one shared-prefix header.
+    assert len(lines) == 61
+    assert sum(1 for line in lines if line.startswith("- ")) == 60
+
+
+def test_digest_header_caps_a_long_shared_prefix():
+    stem = " ".join(f"w{j}" for j in range(400))
+    cases = [EvalCase(input=f"{stem} q{i} tail") for i in range(100)]
+    lines = digest_inputs(cases).splitlines()
+    header = lines[0]
+    # 8 prefix words plus the fixed wording around them; the old header
+    # repeated all 400 words.
+    assert len(header.split()) <= 8 + 20
+    assert "same 400 words" in header
+    assert '"w0 w1 w2 w3 w4 w5 w6 w7 …"' in header
+    assert "w8" not in header
+    # Each line still has the full shared prefix stripped.
+    assert lines[1] == "- q0 tail"
+    assert len(lines) == 61
+
+
+def test_digest_header_shows_whole_prefix_up_to_max_words():
+    stem = "one two three four five six seven eight"
+    cases = [EvalCase(input=f"{stem} q{i}") for i in range(3)]
+    lines = digest_inputs(cases).splitlines()
+    assert lines[0] == (
+        '(every input below starts with "one two three four five six seven eight";'
+        " only the rest is shown)"
+    )
+
+
+def test_digest_keeps_short_shared_prefix():
+    cases = [EvalCase(input="What is the refund window?"),
+             EvalCase(input="What is a chargeback?")]
+    # Two shared words is below the threshold of three: nothing is stripped.
+    assert digest_inputs(cases) == "- What is the refund window?\n- What is a chargeback?"
+
+
+def test_digest_never_strips_a_whole_input():
+    cases = [EvalCase(input="a b c d"), EvalCase(input="a b c d e")]
+    lines = digest_inputs(cases).splitlines()
+    assert lines[1:] == ["- d", "- d e"]
+    assert lines[0].startswith('(every input below starts with "a b c";')
 
 
 # ─── GenerationReport ─────────────────────────────────────────────────────
