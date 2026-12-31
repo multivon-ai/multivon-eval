@@ -244,6 +244,32 @@ def test_digest_header_is_one_line_on_top_of_max_entries():
     assert sum(1 for line in lines if line.startswith("- ")) == 60
 
 
+def test_digest_header_caps_a_long_shared_prefix():
+    stem = " ".join(f"w{j}" for j in range(400))
+    cases = [EvalCase(input=f"{stem} q{i} tail") for i in range(100)]
+    lines = digest_inputs(cases).splitlines()
+    header = lines[0]
+    # 8 prefix words plus the fixed wording around them; the old header
+    # repeated all 400 words.
+    assert len(header.split()) <= 8 + 20
+    assert "same 400 words" in header
+    assert '"w0 w1 w2 w3 w4 w5 w6 w7 …"' in header
+    assert "w8" not in header
+    # Each line still has the full shared prefix stripped.
+    assert lines[1] == "- q0 tail"
+    assert len(lines) == 61
+
+
+def test_digest_header_shows_whole_prefix_up_to_max_words():
+    stem = "one two three four five six seven eight"
+    cases = [EvalCase(input=f"{stem} q{i}") for i in range(3)]
+    lines = digest_inputs(cases).splitlines()
+    assert lines[0] == (
+        '(every input below starts with "one two three four five six seven eight";'
+        " only the rest is shown)"
+    )
+
+
 def test_digest_keeps_short_shared_prefix():
     cases = [EvalCase(input="What is the refund window?"),
              EvalCase(input="What is a chargeback?")]

@@ -277,7 +277,8 @@ def digest_inputs(
 
     First ``max_words`` words of each input, one per line, at most
     ``max_entries`` inputs (plus one header line when a shared prefix is
-    printed) so the prompt stays bounded even at N=500. Cheap
+    printed, which also shows at most ``max_words`` words of the prefix)
+    so the prompt stays bounded even at N=500. Cheap
     diversity steering: later batches see what already exists and are told
     not to duplicate it.
 
@@ -296,16 +297,26 @@ def digest_inputs(
         if max_entries == 1:
             pool = pool[-1:]
         else:
-            step = (len(pool) - 1) / (max_entries - 1)
-            pool = [pool[round(i * step)] for i in range(max_entries)]
+            last = len(pool) - 1
+            pool = [pool[round(i * last / (max_entries - 1))]
+                    for i in range(max_entries)]
     words = [(c.input or "").split() for c in pool]
     shared = _shared_word_prefix(words) if len(words) > 1 else 0
     lines: list[str] = []
     if shared >= _SHARED_PREFIX_MIN:
-        lines.append(
-            f'(every input below starts with "{" ".join(words[0][:shared])}";'
-            " only the rest is shown)"
-        )
+        # The header is capped like every other line, so a long shared
+        # context cannot grow every later batch prompt.
+        if shared > max_words:
+            head = " ".join(words[0][:max_words])
+            lines.append(
+                f'(every input below starts with the same {shared} words,'
+                f' beginning "{head} …"; only the rest is shown)'
+            )
+        else:
+            lines.append(
+                f'(every input below starts with "{" ".join(words[0][:shared])}";'
+                " only the rest is shown)"
+            )
     else:
         shared = 0
     for w in words:
