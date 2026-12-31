@@ -3,8 +3,10 @@ title: What's new in 0.21
 description: Corrections to the pairwise verdict and two interval functions, an exact upper bound for leak rates, and Anthropic judges that work on the current SDK.
 ---
 
-Version 0.21.0 is mostly corrections. Three of them can change a number or a
-verdict you already reported. The full list is in `CHANGELOG.md`.
+Version 0.21.0 is mostly corrections. Several of them can change a number or a
+verdict you already reported: the pairwise verdict and p-value, `bayesian_interval`
+above n = 100, Anthropic judge verdicts, and Google `report.costs`. The sections
+below cover each. The full list is in `CHANGELOG.md`.
 
 ```bash
 pip install --upgrade "multivon-eval==0.21.0"
@@ -33,12 +35,18 @@ If you reported a win count from an earlier version, rerun the comparison.
 ## Intervals
 
 - `bayesian_interval` above n = 100 now uses exact Beta quantiles. 0 passes in
-  101 gave (0.0, 0.0286) before and gives (0.0002, 0.0355) now.
-- `wilson_interval(0, n)` and `wilson_interval(n, n)` return exactly 0.0 and 1.0
-  as bounds. The old code missed by about 1e-16.
-- New `clopper_pearson_interval(pass_count, n, confidence=0.95, alternative="two-sided")`.
+  101 gave (0.0, 0.0286) before and gives (0.0002, 0.0355) now. This is the
+  equal-tailed interval of the Beta(k+1, n-k+1) posterior, so the lower bound is
+  positive even at 0 hits.
+- `wilson_interval(0, n)` has a lower bound of exactly 0.0 and
+  `wilson_interval(n, n)` an upper bound of exactly 1.0. The old code missed by
+  about 1e-16.
+- New `clopper_pearson_interval(hits, n, confidence=0.95, alternative="two-sided")`.
   Use `alternative="upper"` for a leak or attack success rate: 0 hits in 100
   gives an upper bound of 0.0295 at 95%. The two-sided interval gives 0.0362.
+  The first argument is the count of the event you bound. For a failure rate that
+  is the number of leaks or successful attacks, not `report.pass_count`: in a
+  safety suite a pass means no leak.
   The interval assumes independent cases. Cases built from one template are
   correlated and the bound is too narrow for them.
 
@@ -51,7 +59,8 @@ lo, hi = clopper_pearson_interval(0, 100, alternative="upper")
 ## Anthropic judges
 
 With `anthropic` SDK 2.0.0 or later, every Anthropic judge call failed with a 400
-on `temperature`. Judges now send no sampling parameters, so a case can get a
+on `temperature`. On older SDKs, judges on Claude 4.7 and later models failed the
+same way, because those models accept only the default temperature. Judges now send no sampling parameters, so a case can get a
 different verdict on another run. Replies are read from their text blocks, and a
 reply with no text raises an error that names the stop reason.
 
