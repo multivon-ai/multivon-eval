@@ -178,8 +178,9 @@ class TestCostsStr:
 
 # Expected values copied from https://platform.claude.com/docs/en/about-claude/pricing
 # as read on 2026-12-26 (base input / output, USD per million tokens), not from
-# the catalog under test. Ids from https://platform.claude.com/docs/en/models/overview
-# read 2026-12-28 (E34 b).
+# the catalog under test. Ids read 2026-12-30: claude-fable-5-2 from
+# https://platform.claude.com/docs/en/models/overview, the other two from the
+# models/opus-5-5/overview and models/sonnet-5-5/overview pages (E34 b).
 @pytest.mark.parametrize("model, input_rate, output_rate", [
     ("claude-opus-5-5", 4.0, 20.0),
     ("claude-sonnet-5-5", 2.0, 10.0),

@@ -10,4 +10,3 @@
 - `claude-haiku-5-5` stays unpriced: its rate depends on whether the prompt
   is up to or over 100,000 tokens, and one flat rate would be wrong for one
   of the two. Use `register_pricing` for it.
-  Tests: `tests/test_costs.py`.
