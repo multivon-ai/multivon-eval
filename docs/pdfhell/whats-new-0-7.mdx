@@ -1,0 +1,71 @@
+---
+title: "What's new in pdfhell 0.7"
+description: "Token usage and estimated cost in run files, --price-per-million, and the multivon-eval 0.21 requirement."
+---
+
+pdfhell 0.7.0 records how many tokens a run used and what that cost. Run files
+written by earlier versions stay readable; they have no `usage` block.
+
+```bash
+pip install --upgrade "pdfhell==0.7.0"
+```
+
+## Upgrade note: multivon-eval 0.21 or later
+
+pdfhell 0.7.0 requires `multivon-eval>=0.21.0` (it was `>=0.9.1`). Token counts
+for vision calls are recorded from multivon-eval 0.21.0 on. With an older
+version the usage block would report that no answered call returned token
+counts, and the cost would be `null`. `pip install --upgrade pdfhell` pulls in
+the newer multivon-eval.
+
+## The `usage` block
+
+Every run file written by 0.7.0 has a `usage` block with input and output
+tokens per model as the provider reported them, the number of answered calls,
+how many of those reported tokens, and an estimated cost in USD.
+`pdfhell run` and `pdfhell report` print a summary line:
+
+```text
+tokens: 412,300 in / 9,100 out over 170 calls; estimated cost $0.0831 (list prices, basic rates)
+```
+
+The numbers above only show the format; they are not a measured run.
+
+Totals and cost are withheld (printed as unknown, stored as `null`) when:
+
+- no call was answered, because every case hit an API error;
+- none, or only some, of the answered calls reported token counts;
+- more calls reported token counts than cases were answered;
+- the model has no price. The note names the model.
+
+The `usage.note` field says which case applied, and the `tokens:` line prints
+it. `pdfhell report` on a run file with an unreadable usage block prints
+`tokens: unknown (malformed usage block in the run file)` instead of a
+traceback.
+
+The default cost comes from multivon-eval's price catalog at basic list rates.
+It does not include batch, cache or tier discounts, so treat it as an estimate.
+
+## Set your own price: `--price-per-million`
+
+For a model the catalog does not price, or to use a rate you negotiated, pass
+USD per million input and output tokens for `--model`:
+
+```bash
+pdfhell run --model google:my-model --price-per-million 0.30,2.50
+```
+
+The rate applies to that model in this run only. The catalog is not changed,
+so a later run in the same process uses catalog prices again. The run file
+records the rates under `usage.pricing`, and the `tokens:` line names them
+instead of saying "list prices". Both numbers must be finite and at least 0.
+From Python, `run_suite(pricing=custom_pricing(model, input_rate, output_rate))`
+(`pdfhell.usage.custom_pricing`) does the same.
+
+## Fixed
+
+- Worker threads now run each case in a copy of the caller's context, so
+  multivon-eval's per-run cost tracker sees the vision calls.
+
+The full list is in the
+[pdfhell changelog](https://github.com/multivon-ai/pdfhell/blob/v0.7.0/CHANGELOG.md).
