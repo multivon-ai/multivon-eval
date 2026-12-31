@@ -131,14 +131,15 @@ report.min_detectable_regression    # smallest pass-rate DROP detectable at 80% 
 `saturated` is built on `evaluated`, not `total`. An all-error run is not saturated, but a run with one pass and nine errors can be. Inspect errors and skips separately; saturation does not establish coverage. `min_detectable_regression` anchors its variance near the observed rate, capped at a 0.95 baseline, so a perfect score can't flatter its own sensitivity. Concretely, a 40-task suite at 100%:
 
 ```
-  ⚠ Saturated: 40/40 trials passed. All this run can claim is a pass rate
+  ⚠ Saturated: 40/40 cases passed. All this run can claim is a pass rate
   ≥ 91.2% (95% Wilson). At n=40, the smallest regression this suite can
-  detect at 80% power is ~14% — a real 5pp quality drop would look like
-  noise. Graduate this suite to a regression suite (purpose='regression')
-  and add harder capability tasks.
+  detect at 80% power is ~14pp (from the observed pass rate, capped at
+  95%) — a real 5pp quality drop would look like noise. Graduate this
+  suite to a regression suite (purpose='regression') and add harder
+  capability tasks.
 ```
 
-The Wilson lower bound is the honest floor: 40/40 is consistent with a true pass rate of 91.2%. And at n=40, a real 14pp drop is the smallest this suite would reliably notice (~6% at n=200). This is always a warning, never a gate.
+The Wilson lower bound is the honest floor: 40/40 is consistent with a true pass rate of 91.2%. And at n=40, a real 14pp drop is the smallest this suite would reliably notice (~6pp at n=200). From about 300 cases the figure is 5pp or less, and the line no longer says a 5pp drop would look like noise. This is always a warning, never a gate.
 
 **Graduation.** Declare the suite's intent with the `purpose` kwarg — `''` (unset), `'capability'`, or `'regression'`:
 

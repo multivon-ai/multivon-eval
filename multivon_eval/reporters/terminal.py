@@ -249,6 +249,8 @@ def _print_saturation_monitor(report: EvalReport) -> None:
 
     wilson_lower = report.pass_rate_ci()[0]
     n = report.evaluated
+    # Only claim a 5pp drop is noise while the suite cannot detect one.
+    noise = " — a real 5pp quality drop would look like noise"
     if any_change_detectable(n):
         mde = report.min_detectable_regression
         sensitivity = (
@@ -256,16 +258,17 @@ def _print_saturation_monitor(report: EvalReport) -> None:
             f"[bold]~{mde * 100:.0f}pp[/] (from the observed pass rate, capped "
             f"at 95%)"
         )
+        if mde <= 0.05:
+            noise = ""
     else:
         sensitivity = (
             f"no regression is detectable by Fisher's exact test: "
             f"{_best_case_text(n)}"
         )
     console.print(
-        f"  [yellow]⚠ Saturated:[/] {report.passed}/{report.evaluated} trials "
+        f"  [yellow]⚠ Saturated:[/] {report.passed}/{report.evaluated} cases "
         f"passed. All this run can claim is a pass rate ≥ {wilson_lower:.1%} "
-        f"(95% Wilson). At n={n}, {sensitivity} — a real 5pp "
-        f"quality drop would look like noise. Graduate this suite to a "
+        f"(95% Wilson). At n={n}, {sensitivity}{noise}. Graduate this suite to a "
         f"regression suite (purpose='regression') and add harder capability "
         f"tasks."
     )
