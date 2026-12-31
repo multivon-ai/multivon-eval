@@ -3,8 +3,14 @@ Per-judge threshold calibration for LLM-as-judge evaluators.
 
 Calibrated thresholds are loaded from a versioned JSON file shipped with
 the package (`_calibration_data/v1.json`). Each entry carries provenance:
-the dataset it was measured against, dataset content hash, N, F1 / P / R
-(where available), the exact judge model id, and the date measured.
+the dataset it was measured against, a dataset label (the ``dataset_hash``
+field; in the shipped tables it is a short label such as
+``halueval-qa-2024-100``, not a content hash), N, F1 / P / R (where
+available), the exact judge model id, and the date measured.
+
+The F1 on each row is the in-sample maximum of the sweep on the same data
+the threshold was chosen on, so it overstates the accuracy to expect on new
+data. Do not quote it as the judge's accuracy.
 
 Auditors can read the JSON directly to verify our threshold claims, and
 calling :func:`calibration_provenance` returns the structured entry that
@@ -29,6 +35,7 @@ To regenerate the file after a fresh calibration run::
 from __future__ import annotations
 
 import json
+import math
 import os
 import warnings
 from dataclasses import dataclass, field
@@ -42,6 +49,12 @@ if TYPE_CHECKING:
 
 
 _DEFAULT_THRESHOLD = 0.7
+
+# The threshold grid both calibration scripts sweep: 0.30 to 0.90 in steps of
+# 0.05 (``THRESHOLD_RANGE`` in benchmarks/run_threshold_calibration.py, the
+# methodology string in benchmarks/run_calibration_v2.py).
+SWEEP_MIN = 0.30
+SWEEP_MAX = 0.90
 
 # When `calibrated_threshold` is asked for an (evaluator, judge_model) pair
 # that isn't in the shipped calibration table, this policy decides what
@@ -99,6 +112,12 @@ class CalibrationEntry:
     dataset. ``precision``, ``recall``, and ``f1`` may be ``None`` if the
     original benchmark output didn't retain them — the threshold is still
     usable; only the audit trail is partial.
+
+    ``f1`` is the in-sample maximum over the sweep, measured on the data
+    the threshold was picked on. ``dataset_hash`` holds a dataset label in
+    the shipped tables, not a content hash. :attr:`at_grid_edge` and
+    :attr:`threshold_identified` say how far the threshold itself can be
+    trusted; both are derived from the row and are not stored in the JSON.
     """
 
     evaluator: str
@@ -113,6 +132,26 @@ class CalibrationEntry:
     measured_at: str = ""
     notes: str = ""
     judge_aliases: list[str] = field(default_factory=list)
+
+    @property
+    def at_grid_edge(self) -> bool:
+        """True when the threshold is the lowest or highest value the sweep
+        tried (``SWEEP_MIN`` or ``SWEEP_MAX``). F1 may keep rising past the
+        edge, so the row only says the best threshold is at or beyond it."""
+        return any(math.isclose(self.threshold, edge, abs_tol=1e-9)
+                   for edge in (SWEEP_MIN, SWEEP_MAX))
+
+    @property
+    def threshold_identified(self) -> bool | None:
+        """``False`` when F1 is 1.0: the judge separated the labels
+        perfectly, so a range of thresholds ties at F1 1.0 and the shipped
+        value is one point in that range. ``None`` when the row has no F1.
+        ``True`` means only that F1 is below 1.0; the table does not record
+        ties below 1.0, and a threshold at the grid edge (see
+        :attr:`at_grid_edge`) may still not be the optimum."""
+        if self.f1 is None:
+            return None
+        return not math.isclose(float(self.f1), 1.0, abs_tol=1e-9)
 
     def all_judge_keys(self) -> list[str]:
         """Every model id this entry can be matched by (canonical + aliases)."""
@@ -324,8 +363,9 @@ def calibration_provenance(
     """Return the full :class:`CalibrationEntry` (dataset / N / F1 / date)
     that produced this threshold, or ``None`` if uncalibrated.
 
-    Use this when generating audit reports — the entry's ``dataset_hash``,
-    ``n``, and ``measured_at`` are exactly what an auditor will ask for.
+    Use this when generating audit reports — the entry's ``dataset_hash``
+    (a dataset label), ``n``, ``measured_at``, ``at_grid_edge`` and
+    ``threshold_identified`` are what an auditor will ask for.
     Honors ``version=`` so an audit can be re-run against the calibration
     that was active when the original eval was recorded.
     """
