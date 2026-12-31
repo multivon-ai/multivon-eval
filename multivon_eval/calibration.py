@@ -54,7 +54,10 @@ _DEFAULT_THRESHOLD = 0.7
 
 # The threshold grid both calibration scripts sweep: 0.30 to 0.90 in steps of
 # 0.05 (``THRESHOLD_RANGE`` in benchmarks/run_threshold_calibration.py, the
-# methodology string in benchmarks/run_calibration_v2.py).
+# methodology string in benchmarks/run_calibration_v2.py). This is the grid of
+# the shipped v1 and v2 tables only; a table swept over another range must
+# carry its own bounds, and test_calibration_flags.py fails if v2's
+# methodology string stops naming this range.
 SWEEP_MIN = 0.30
 SWEEP_MAX = 0.90
 
@@ -118,8 +121,10 @@ class CalibrationEntry:
     ``f1`` is the in-sample maximum over the sweep, measured on the data
     the threshold was picked on. ``dataset_hash`` holds a dataset label in
     the shipped tables, not a content hash. :attr:`at_grid_edge` and
-    :attr:`threshold_identified` say how far the threshold itself can be
-    trusted; both are derived from the row and are not stored in the JSON.
+    :attr:`perfect_in_sample_f1` flag two cases where the row says little
+    about where the best threshold lies; both are derived from the row and
+    are not stored in the JSON. Neither flag being set does not mean the
+    threshold is pinned down: the table records no ties or plateaus.
     """
 
     evaluator: str
@@ -136,24 +141,28 @@ class CalibrationEntry:
     judge_aliases: list[str] = field(default_factory=list)
 
     @property
-    def at_grid_edge(self) -> bool:
+    def at_grid_edge(self) -> bool | None:
         """True when the threshold is the lowest or highest value the sweep
         tried (``SWEEP_MIN`` or ``SWEEP_MAX``). F1 may keep rising past the
-        edge, so the row only says the best threshold is at or beyond it."""
+        edge, so the row only says the best threshold is at or beyond it.
+        ``None`` when the row has no F1: the table then holds no sweep
+        result to show the threshold came from that grid."""
+        if self.f1 is None:
+            return None
         return any(math.isclose(self.threshold, edge, abs_tol=1e-9)
                    for edge in (SWEEP_MIN, SWEEP_MAX))
 
     @property
-    def threshold_identified(self) -> bool | None:
-        """``False`` when F1 is 1.0: the judge separated the labels
-        perfectly, so a range of thresholds ties at F1 1.0 and the shipped
-        value is one point in that range. ``None`` when the row has no F1.
-        ``True`` means only that F1 is below 1.0; the table does not record
-        ties below 1.0, and a threshold at the grid edge (see
-        :attr:`at_grid_edge`) may still not be the optimum."""
+    def perfect_in_sample_f1(self) -> bool | None:
+        """True when the row's F1 is 1.0: the judge's scores separated the
+        labels completely on the calibration data. Any threshold that
+        separates them scores 1.0 too, so the data cannot prefer the shipped
+        value over those, and 1.0 in-sample says little about new data.
+        ``None`` when the row has no F1. False says only that F1 is below
+        1.0, not that the threshold is unique."""
         if self.f1 is None:
             return None
-        return not math.isclose(float(self.f1), 1.0, abs_tol=1e-9)
+        return math.isclose(float(self.f1), 1.0, abs_tol=1e-9)
 
     def all_judge_keys(self) -> list[str]:
         """Every model id this entry can be matched by (canonical + aliases)."""
@@ -366,8 +375,9 @@ def calibration_provenance(
     that produced this threshold, or ``None`` if uncalibrated.
 
     Use this when generating audit reports — the entry's ``dataset_hash``
-    (a dataset label), ``n``, ``measured_at``, ``at_grid_edge`` and
-    ``threshold_identified`` are what an auditor will ask for.
+    (a dataset label in the v1 and v2 tables), ``n``, ``measured_at``,
+    ``at_grid_edge`` and ``perfect_in_sample_f1`` are what an auditor will
+    ask for.
     Honors ``version=`` so an audit can be re-run against the calibration
     that was active when the original eval was recorded.
     """
