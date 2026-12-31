@@ -4,8 +4,10 @@ Per-judge threshold calibration for LLM-as-judge evaluators.
 Calibrated thresholds are loaded from a versioned JSON file shipped with
 the package (`_calibration_data/v1.json`). Each entry carries provenance:
 the dataset it was measured against, a dataset label (the ``dataset_hash``
-field; in the shipped tables it is a short label such as
-``halueval-qa-2024-100``, not a content hash), N, F1 / P / R (where
+field; every row in the shipped v1 and v2 tables holds a short label such
+as ``halueval-qa-2024-100c``, not a content hash, although
+``benchmarks/run_calibration_v2.py`` writes a SHA-256 of the items for new
+runs), N, F1 / P / R (where
 available), the exact judge model id, and the date measured.
 
 The F1 on each row is the in-sample maximum of the sweep on the same data
