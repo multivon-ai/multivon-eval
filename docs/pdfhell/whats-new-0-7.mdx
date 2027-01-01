@@ -35,13 +35,19 @@ Totals and cost are withheld (printed as unknown, stored as `null`) when:
 
 - no call was answered, because every case hit an API error;
 - none, or only some, of the answered calls reported token counts;
-- more calls reported token counts than cases were answered;
-- the model has no price. The note names the model.
+- more calls reported token counts than cases were answered.
 
 The `usage.note` field says which case applied, and the `tokens:` line prints
 it. `pdfhell report` on a run file with an unreadable usage block prints
 `tokens: unknown (malformed usage block in the run file)` instead of a
 traceback.
+
+A model with no price is different: the token totals are still reported and
+only the cost is `null`. The note names the model:
+
+```text
+tokens: 412,300 in / 9,100 out over 170 calls; estimated cost unknown (no price for google:my-model; pass --price-per-million IN,OUT)
+```
 
 The default cost comes from multivon-eval's price catalog at basic list rates.
 It does not include batch, cache or tier discounts, so treat it as an estimate.
@@ -59,7 +65,7 @@ The rate applies to that model in this run only. The catalog is not changed,
 so a later run in the same process uses catalog prices again. The run file
 records the rates under `usage.pricing`, and the `tokens:` line names them
 instead of saying "list prices". Both numbers must be finite and at least 0.
-From Python, `run_suite(pricing=custom_pricing(model, input_rate, output_rate))`
+From Python, `run_suite(pricing=custom_pricing(model, input_per_million, output_per_million))`
 (`pdfhell.usage.custom_pricing`) does the same.
 
 ## Fixed
