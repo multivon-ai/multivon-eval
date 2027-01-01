@@ -37,19 +37,25 @@ placeholder values:
 ```json
 {
   "scope": "...",
-  "pricing": {"source": "multivon-eval price catalog", "rates": "..."},
+  "pricing": {"source": "multivon-eval price catalog", "rates": "basic uncached list rates; no batch, cache or tier discounts"},
   "answered_calls": 0,
   "calls_with_usage": 0,
   "complete": false,
   "input_tokens": null,
   "output_tokens": null,
   "estimated_cost_usd": null,
-  "by_model": [],
+  "by_model": [
+    {"provider": "...", "model": "...", "input_tokens": 0, "output_tokens": 0,
+     "total_tokens": 0, "calls": 0, "cost_usd": null}
+  ],
   "note": "..."
 }
 ```
 
-`by_model` holds one row per model; `note` is present only when something was
+`by_model` holds one row per model with the keys shown; `cost_usd` is `null`
+for a model with no price. With `--price-per-million`, `pricing` is instead
+`{"source": "--price-per-million", "model": ..., "input_per_million": ...,
+"output_per_million": ...}`. `note` is present only when something was
 withheld.
 
 Totals and cost are withheld (printed as unknown, stored as `null`) when:
@@ -86,8 +92,8 @@ The rate applies to that model in this run only. The catalog is not changed,
 so a later run in the same process uses catalog prices again. The run file
 records the rates under `usage.pricing`, and the `tokens:` line names them
 instead of saying "list prices". Both numbers must be finite and at least 0.
-From Python, `run_suite(pricing=custom_pricing(model, input_per_million, output_per_million))`
-(`pdfhell.usage.custom_pricing`) does the same.
+From Python, `pdfhell.runner.run_suite(..., pricing=custom_pricing(model, input_per_million, output_per_million))`,
+with `custom_pricing` imported from `pdfhell.usage`, does the same.
 
 ## Fixed
 
