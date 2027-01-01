@@ -52,6 +52,14 @@ placeholder values:
 }
 ```
 
+`scope` is a fixed sentence saying what is counted: provider-reported tokens
+for the model's answer calls. `answered_calls` is the number of cases whose
+provider call returned (cases without an API error). `calls_with_usage` is the
+number of calls that reported token counts. `complete` is `true` only when
+those two numbers are equal and at least one call was answered. It does not
+depend on prices, so it stays `true` for an unpriced model while
+`estimated_cost_usd` is `null`.
+
 `by_model` holds one row per model with the keys shown; `cost_usd` is `null`
 for a model with no price. With `--price-per-million`, `pricing` is instead
 `{"source": "--price-per-million", "model": ..., "input_per_million": ...,
@@ -62,7 +70,8 @@ Totals and cost are withheld (printed as unknown, stored as `null`) when:
 
 - no call was answered (for example, every case hit an API error);
 - none, or only some, of the answered calls reported token counts;
-- more calls reported token counts than cases were answered.
+- more calls reported token counts than cases were answered
+  (`calls_with_usage` is greater than `answered_calls`).
 
 The `usage.note` field says which case applied, and the `tokens:` line prints
 it. `pdfhell report` on a run file with an unreadable usage block prints
@@ -93,7 +102,10 @@ so a later run in the same process uses catalog prices again. The run file
 records the rates under `usage.pricing`, and the `tokens:` line names them
 instead of saying "list prices". Both numbers must be finite and at least 0.
 From Python, `pdfhell.runner.run_suite(..., pricing=custom_pricing(model, input_per_million, output_per_million))`,
-with `custom_pricing` imported from `pdfhell.usage`, does the same.
+with `custom_pricing` imported from `pdfhell.usage`, does the same. There
+`model` is the bare model name, as in `by_model[].model` (`"my-model"`), not
+the `provider:model` string that `--model` takes; the CLI strips the provider
+for you. A rate whose `model` matches no `by_model` row changes nothing.
 
 ## Fixed
 
