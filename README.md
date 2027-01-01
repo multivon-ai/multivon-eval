@@ -262,21 +262,21 @@ Use `multivon-eval --help` for all commands.
 `n` and a 95% Wilson interval on agreement, printed as
 `agreement=80.0% (95% CI 49.0%-94.3%, n=10)`, so 4 of 5 no longer looks like
 80 of 100. An agreement, precision, recall or F1 with a zero denominator is now
-`None` with a reason instead of 0.0, which read as "always wrong" when there
-was nothing to measure; code that formats or compares these fields must handle
-`None`. That return-type change is why this is 0.22.0 and not 0.21.1.
+`None` instead of 0.0, which read as "always wrong" when there was nothing to
+measure, and `print(result)` shows `undefined` with the reason. Code that
+formats or compares these fields must handle `None`. That return-type change is why this is 0.22.0 and not 0.21.1.
 With 1 to 3 cases, the small-suite warnings no longer print a minimum
 detectable change: below 4 cases no change of any size is significant at 0.05
 by Fisher's exact test, and the warning now says so and quotes the p-value.
 Generation summaries say `requested N` when a run produced a different number
-of cases, and the new `GenerationReport.unaccounted` counts cases in no
-bucket. `ToolCallAccuracy` with `require_order=True` says "Called out of
+of cases, and the new `GenerationReport.unaccounted` is `generated` minus
+accepted and dropped cases, normally 0. `ToolCallAccuracy` with `require_order=True` says "Called out of
 order" for a tool called in the wrong position instead of listing it as
 missing. The well-formed gate accepts a bool, int or finite float label in
 metadata and no longer counts a NaN or inf `expected_output` as a label, and
 `assess_input` now uses the same expected-behaviour rule. The duplicate-steering digest in case generation spans
 all accepted cases, not the newest 60. The price catalog adds Claude Opus 5.5,
-Sonnet 5.5 and Fable 5.2.
+Sonnet 5.5, Fable 5.2, Opus 5.6 and Sonnet 5.6.
 
 See the [changelog](CHANGELOG.md) for each change and the 0.21.0 notes.
 Earlier notes: [migration to 0.19](docs/guides/migration-0-19.mdx) and the [worked document study](benchmarks/industrial/DOCUMENT_RESULTS.md).

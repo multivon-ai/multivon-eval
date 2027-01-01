@@ -13,15 +13,14 @@ All notable changes to `multivon-eval`. The format follows [Keep a Changelog](ht
   (`agreement_low`, `agreement_high`), and `print(result)` shows them:
   `faithfulness: agreement=80.0% (95% CI 49.0%-94.3%, n=10)`. Before, a
   per-evaluator agreement came with no sample size, so 4 of 5 and 80 of 100
-  looked the same. Existing keys and values are unchanged. The overall
+  looked the same. Existing keys are kept. The overall
   figures pool every evaluator's decisions on the same pairs, which are not
   independent, so they still have no interval. For the same reason, a row
   shared by two evaluators with the same name (rows are keyed by name)
   gets no interval: its `n` counts every decision and a new `pairs` key
   gives the labeled pairs, printed as `n=4 decisions on 2 pairs, no
-  interval`. Precision, recall and F1
-  are unchanged and still read 0.0 when undefined.
-  Tests: `tests/test_calibrate_intervals.py`.
+  interval`. An undefined agreement, precision, recall or F1 is now
+  `None`; see the next entry. Tests: `tests/test_calibrate_intervals.py`.
 
 ### calibrate(): an undefined agreement, precision, recall or F1 is None, not 0.0
 
@@ -51,6 +50,19 @@ All notable changes to `multivon-eval`. The format follows [Keep a Changelog](ht
 - `claude-haiku-5-5` stays unpriced: its rate depends on whether the prompt
   is up to or over 100,000 tokens, and one flat rate would be wrong for one
   of the two. Use `register_pricing` for it.
+
+### Cost estimates for Claude Opus 5.6 and Sonnet 5.6
+
+- Added `claude-opus-5-6` ($4 / $20 per million input / output tokens) and
+  `claude-sonnet-5-6` ($2 / $10) to the basic-text price catalog, so
+  `report.costs` and pdfhell's usage block no longer show an unknown cost for
+  the current Opus and Sonnet. Id and price come from the "Latest models"
+  table of Anthropic's models overview page, read on 2027-01-01. Base rates
+  for uncached text only, like the other rows.
+- The `multivon_eval.vision` module docstring listed Claude 3 and 4 models
+  as the supported set. It now states the rule the code applies: known
+  text-only names are refused, every other model name is sent to the
+  provider.
 
 ### generate_seed_cases: the duplicate-steering digest spans all accepted cases
 
