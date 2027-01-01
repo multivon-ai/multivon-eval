@@ -7,7 +7,7 @@ pdfhell 0.7.0 records how many tokens a run used and what that cost. Run files
 written by earlier versions stay readable; they have no `usage` block.
 
 ```bash
-pip install --upgrade "pdfhell==0.7.0"
+pip install --upgrade "pdfhell>=0.7"
 ```
 
 ## Upgrade note: multivon-eval 0.21 or later
@@ -31,9 +31,30 @@ tokens: 412,300 in / 9,100 out over 170 calls; estimated cost $0.0831 (list pric
 
 The numbers above only show the format; they are not a measured run.
 
+The keys of the block (from `pdfhell/usage.py`, `summarise_usage`), with
+placeholder values:
+
+```json
+{
+  "scope": "...",
+  "pricing": {"source": "multivon-eval price catalog", "rates": "..."},
+  "answered_calls": 0,
+  "calls_with_usage": 0,
+  "complete": false,
+  "input_tokens": null,
+  "output_tokens": null,
+  "estimated_cost_usd": null,
+  "by_model": [],
+  "note": "..."
+}
+```
+
+`by_model` holds one row per model; `note` is present only when something was
+withheld.
+
 Totals and cost are withheld (printed as unknown, stored as `null`) when:
 
-- no call was answered, because every case hit an API error;
+- no call was answered (for example, every case hit an API error);
 - none, or only some, of the answered calls reported token counts;
 - more calls reported token counts than cases were answered.
 
