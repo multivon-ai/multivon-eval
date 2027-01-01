@@ -139,7 +139,7 @@ report.min_detectable_regression    # smallest pass-rate DROP detectable at 80% 
   capability tasks.
 ```
 
-The Wilson lower bound is the honest floor: 40/40 is consistent with a true pass rate of 91.2%. And at n=40, a real 14pp drop is the smallest this suite would reliably notice (~6pp at n=200). From about 300 cases the figure is 5pp or less, and the line no longer says a 5pp drop would look like noise. This is always a warning, never a gate.
+The Wilson lower bound is the honest floor: 40/40 is consistent with a true pass rate of 91.2%. And at n=40, a real 14pp drop is the smallest this suite would reliably notice (~6pp at n=200). From 247 cases the printed figure is ~5pp or less, and the line no longer says a 5pp drop would look like noise. This is always a warning, never a gate.
 
 **Graduation.** Declare the suite's intent with the `purpose` kwarg — `''` (unset), `'capability'`, or `'regression'`:
 

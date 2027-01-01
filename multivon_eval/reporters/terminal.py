@@ -252,13 +252,15 @@ def _print_saturation_monitor(report: EvalReport) -> None:
     # Only claim a 5pp drop is noise while the suite cannot detect one.
     noise = " — a real 5pp quality drop would look like noise"
     if any_change_detectable(n):
-        mde = report.min_detectable_regression
+        shown_pp = int(f"{report.min_detectable_regression * 100:.0f}")
         sensitivity = (
             f"the smallest regression this suite can detect at 80% power is "
-            f"[bold]~{mde * 100:.0f}pp[/] (from the observed pass rate, capped "
+            f"[bold]~{shown_pp}pp[/] (from the observed pass rate, capped "
             f"at 95%)"
         )
-        if mde <= 0.05:
+        # Decide on the printed figure, not the unrounded one: "~5pp" followed
+        # by "a 5pp drop would look like noise" contradicts itself.
+        if shown_pp <= 5:
             noise = ""
     else:
         sensitivity = (
