@@ -192,6 +192,24 @@ def test_current_claude_models_are_priced(model, input_rate, output_rate):
     assert (pricing.input_per_million, pricing.output_per_million) == (input_rate, output_rate)
 
 
+# Expected values copied from the "Latest models" table of
+# https://platform.claude.com/docs/en/models/overview as read on 2027-01-01
+# (Claude API ID, input / output USD per million tokens), not from the catalog
+# under test (E43).
+@pytest.mark.parametrize("model, input_rate, output_rate", [
+    ("claude-opus-5-6", 4.0, 20.0),
+    ("claude-sonnet-5-6", 2.0, 10.0),
+])
+def test_claude_5_6_models_are_priced(model, input_rate, output_rate):
+    pricing = get_pricing(model)
+    assert pricing is not None
+    assert (pricing.input_per_million, pricing.output_per_million) == (input_rate, output_rate)
+
+
+def test_opus_5_6_cost_for_one_million_each():
+    assert estimate_cost_usd("claude-opus-5-6", input_tokens=1_000_000, output_tokens=1_000_000) == pytest.approx(24.0)
+
+
 def test_sonnet_5_5_cost_for_one_million_each():
     assert estimate_cost_usd("claude-sonnet-5-5", input_tokens=1_000_000, output_tokens=1_000_000) == pytest.approx(12.0)
 

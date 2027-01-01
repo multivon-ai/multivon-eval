@@ -39,7 +39,11 @@ class ModelPricing:
 # so lookup stays an exact match like the rest of the table. Claude
 # Haiku 5.5 is left out: its rate depends on prompt length (up to or over
 # 100,000 tokens), which one flat rate cannot express.
+# claude-opus-5-6 and claude-sonnet-5-6: id and price both from the "Latest
+# models" table of the models overview page above, read 2027-01-01.
 _CATALOG: dict[str, ModelPricing] = {
+    "claude-opus-5-6": ModelPricing(4.0, 20.0),
+    "claude-sonnet-5-6": ModelPricing(2.0, 10.0),
     "claude-fable-5-2": ModelPricing(8.0, 40.0),
     "claude-opus-5-5": ModelPricing(4.0, 20.0),
     "claude-sonnet-5-5": ModelPricing(2.0, 10.0),

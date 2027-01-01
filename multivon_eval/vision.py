@@ -11,15 +11,13 @@ multivon-eval consumer (pdfhell, future image-graded benchmarks,
 multimodal RAG audits) can use the same dispatch without re-implementing
 provider-specific content-block conversions or rasterization plumbing.
 
-Supported providers:
-
-  ``anthropic``  — claude-haiku-4-5, claude-sonnet-4-6, claude-opus-4-7,
-                   claude-3-5-sonnet, claude-3-5-haiku, claude-3-opus
-  ``openai``     — gpt-4o, gpt-4.1, gpt-5
-  ``google``     — gemini-1.5+, gemini-2.5, gemini-3+, gemini-flash,
-                   gemini-flash-lite
-  ``ollama``     — locally-served VLMs (llama3.2-vision, gemma3, qwen2.5vl,
-                   minicpm-v, llava, moondream)
+Supported providers: ``anthropic``, ``openai``, ``google`` and ``ollama``
+(locally served VLMs). Which models get called is decided by name, not by
+a list of supported models: ``_TEXT_ONLY`` refuses known text-only names
+(claude-2, gpt-3.5-turbo, text-bison and similar), and every other name,
+including models newer than this module, goes to the provider. The
+``_VISION_CAPABLE`` prefixes are models known to take image input; a name
+outside them is not refused.
 
 Each call goes directly to the provider SDK (Anthropic / OpenAI / Google
 genai / urllib for ollama). We deliberately bypass the text-adapter
