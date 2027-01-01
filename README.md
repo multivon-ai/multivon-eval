@@ -19,7 +19,7 @@ No hosted account is required.
 [Documentation](https://docs.multivon.ai/) · [Examples](examples/README.md) ·
 [Benchmarks](benchmarks/README.md) · [Changelog](CHANGELOG.md)
 
-**Current release: 0.21.0 (December 27, 2026).** Python 3.10+, Apache 2.0.
+**Current release: 0.22.0 (January 2, 2027).** Python 3.10+, Apache 2.0.
 [Migration notes](docs/guides/migration-0-19.mdx).
 
 ## Start in 30 seconds
@@ -256,42 +256,29 @@ multivon-eval doctor --no-ping --json          # check configuration offline
 `doctor` exits 0 when clean, 2 when it finds warnings, and 1 when it finds an error.
 Use `multivon-eval --help` for all commands.
 
-## Current release: 0.21.0
+## Current release: 0.22.0
 
-0.21.0 is mostly a correctness release. Anthropic judges failed on every call
-with the `anthropic` SDK 2.x, which a fresh install pulls in; they now send no
-sampling parameters, which SDK 2.x accepts. `suite.run_pairwise()` reports no longer name a
-winner unless the sign test is significant; before, 3 wins to 1 printed model A
-as the verdict at p = 0.617 (the exact sign test now used gives 0.625), and
-`PairwiseReport.p_value()` returns `None` when no pair was decided, so code that
-formats or compares it must handle `None`. A pairwise judge call that fails
-is now counted in `PairwiseReport.errors` instead of as a tie, and a reply is
-read from its whole first line, not its first letter ("ANSWER: B" used to
-count for A); a first line such as "B is better" now counts as an error, not
-a verdict. The
-Wilson lower bound at zero passes is now exactly 0, and the upper bound at all
-passes exactly 1. `bayesian_interval` above 100 cases now uses exact Beta
-quantiles instead of a normal approximation, which was too narrow near 0 and 1
-(0 of 101 gave an upper bound of 0.0286; the exact value is 0.0355). Distinct generated non-Latin cases are no longer dropped
-as duplicates. Five docstrings that gave wrong numbers or advice are corrected
-(`runs_needed`, `min_detectable_effect`, `benjamini_hochberg`,
-`bootstrap_interval`, `gate_hardness`), and `runs_needed` now rejects a target pass rate above 1.
-New: `clopper_pearson_interval`, an exact interval with one-sided bounds.
-Vision calls and Google thinking tokens now count toward the cost tracker, and
-`multivon-eval init` templates use a model your Ollama has pulled instead of
-assuming llama3. A vision call whose reply has no text now raises instead of
-returning "", and `multivon-eval doctor` says when no judge is reachable.
-Case generation no longer replaces a judge temperature of 0 with 0.7 on OpenAI
-chat models and on Claude models that accept a temperature. Bedrock ids for
-Claude 4.7 and later (`us.anthropic.claude-sonnet-5-5`) no longer get a
-`temperature` on the `anthropic` SDK 0.x and 1.x, which those models reject.
-With a local OpenAI-compatible judge (`base_url` set, as the Ollama template
-does), case generation and `discover` now call that server instead of
-api.openai.com.
-Small-suite warnings print the minimum detectable change in percentage points
-and name the baseline pass rate each figure assumes.
+0.22.0 changes what `calibrate()` returns. Each per-evaluator row now carries
+`n` and a 95% Wilson interval on agreement, printed as
+`agreement=80.0% (95% CI 49.0%-94.3%, n=10)`, so 4 of 5 no longer looks like
+80 of 100. An agreement, precision, recall or F1 with a zero denominator is now
+`None` instead of 0.0, which read as "always wrong" when there was nothing to
+measure, and `print(result)` shows `undefined` with the reason. Code that
+formats or compares these fields must handle `None`. That return-type change is why this is 0.22.0 and not 0.21.1.
+With 1 to 3 cases, the small-suite warnings no longer print a minimum
+detectable change: below 4 cases no change of any size is significant at 0.05
+by Fisher's exact test, and the warning now says so and quotes the p-value.
+Generation summaries say `requested N` when a run produced a different number
+of cases, and the new `GenerationReport.unaccounted` is `generated` minus
+accepted and dropped cases, normally 0. `ToolCallAccuracy` with `require_order=True` says "Called out of
+order" for a tool called in the wrong position instead of listing it as
+missing. The well-formed gate accepts a bool, int or finite float label in
+metadata and no longer counts a NaN or inf `expected_output` as a label, and
+`assess_input` now uses the same expected-behaviour rule. The duplicate-steering digest in case generation spans
+all accepted cases, not the newest 60. The price catalog adds Claude Opus 5.5,
+Sonnet 5.5, Fable 5.2, Opus 5.6 and Sonnet 5.6.
 
-See the [changelog](CHANGELOG.md) for each change and the 0.20.0 notes.
+See the [changelog](CHANGELOG.md) for each change and the 0.21.0 notes.
 Earlier notes: [migration to 0.19](docs/guides/migration-0-19.mdx) and the [worked document study](benchmarks/industrial/DOCUMENT_RESULTS.md).
 This release does not establish complete
 provider capture, opaque callback compatibility, customer validation or SoTA accuracy.

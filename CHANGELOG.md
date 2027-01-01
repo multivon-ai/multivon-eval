@@ -4,6 +4,156 @@ All notable changes to `multivon-eval`. The format follows [Keep a Changelog](ht
 
 ## [Unreleased]
 
+## [0.22.0] — 2027-01-02
+
+### `calibrate()` reports n and an interval per evaluator
+
+- Each `CalibrationResult.by_evaluator` row now has `n` (labeled pairs the
+  evaluator did not skip) and a 95% Wilson interval on agreement
+  (`agreement_low`, `agreement_high`), and `print(result)` shows them:
+  `faithfulness: agreement=80.0% (95% CI 49.0%-94.3%, n=10)`. Before, a
+  per-evaluator agreement came with no sample size, so 4 of 5 and 80 of 100
+  looked the same. Existing keys are kept. The overall
+  figures pool every evaluator's decisions on the same pairs, which are not
+  independent, so they still have no interval. For the same reason, a row
+  shared by two evaluators with the same name (rows are keyed by name)
+  gets no interval: its `n` counts every decision and a new `pairs` key
+  gives the labeled pairs, printed as `n=4 decisions on 2 pairs, no
+  interval`. An undefined agreement, precision, recall or F1 is now
+  `None`; see the next entry. Tests: `tests/test_calibrate_intervals.py`.
+
+### calibrate(): an undefined agreement, precision, recall or F1 is None, not 0.0
+
+- `EvalSuite.calibrate()` reported 0.0 for a rate whose denominator was
+  zero: precision when the judge passed no pair, recall when no judged
+  pair was labeled pass (pairs an evaluator skipped are not judged), F1
+  when both were undefined, and agreement when no
+  decisions were recorded (an empty list of pairs, or every evaluator
+  skipped every pair). 0.0 reads as "always wrong" when there was nothing
+  to measure. These are now `None` in `CalibrationResult` and in each
+  `by_evaluator` row, and `print(result)` shows `undefined` with the reason.
+  F1 is computed as 2tp / (2tp + fp + fn); where precision and recall are
+  both defined this equals their harmonic mean, as before. Code that does
+  arithmetic, comparisons or `:.1%` formatting on these fields should
+  check for `None`. Tests:
+  `tests/test_calibrate_undefined.py`.
+
+### Cost estimates for Claude Opus 5.5, Sonnet 5.5 and Fable 5.2
+
+- The basic-text price catalog had no Claude 5.x entries, so `report.costs`
+  and pdfhell's usage block showed an unknown cost for judges and models on
+  them. Added `claude-opus-5-5` ($4 / $20 per million input / output
+  tokens), `claude-sonnet-5-5` ($2 / $10) and `claude-fable-5-2` ($8 / $40),
+  read from Anthropic's pricing page on 2026-12-26. Like the other catalog
+  rows, these are base rates for uncached text, with no batch, cache or
+  regional pricing.
+- `claude-haiku-5-5` stays unpriced: its rate depends on whether the prompt
+  is up to or over 100,000 tokens, and one flat rate would be wrong for one
+  of the two. Use `register_pricing` for it.
+
+### Cost estimates for Claude Opus 5.6 and Sonnet 5.6
+
+- Added `claude-opus-5-6` ($4 / $20 per million input / output tokens) and
+  `claude-sonnet-5-6` ($2 / $10) to the basic-text price catalog, so
+  `report.costs` and pdfhell's usage block no longer show an unknown cost for
+  the current Opus and Sonnet. Id and price come from the "Latest models"
+  table of Anthropic's models overview page, read on 2027-01-01. Base rates
+  for uncached text only, like the other rows.
+- The `multivon_eval.vision` module docstring listed Claude 3 and 4 models
+  as the supported set. It now states the rule the code applies: known
+  text-only names are refused, every other model name is sent to the
+  provider.
+
+### generate_seed_cases: the duplicate-steering digest spans all accepted cases
+
+- `case_gates.digest_inputs`, which lists already-accepted inputs in each
+  later batch prompt, showed only the newest 60 cases. At 500 cases, a
+  later batch never saw the first batches and could regenerate them, which
+  the duplicate gate then dropped. The 60 lines are now spread evenly over
+  all accepted cases, first and newest included.
+- When every listed input starts with the same three or more words, the
+  digest prints that prefix once and each line shows the words after it,
+  so shared boilerplate no longer turns every line into the same 8 words.
+  The header shows at most 8 words of the prefix and says how many words
+  it has, so a long shared context does not enter every batch prompt.
+- `max_entries=0` now gives an empty digest; it used to list every case.
+  Tests: `tests/test_case_gates.py`.
+
+### The well-formed gate accepts a bool, int or finite float label in metadata
+
+- `case_gates.gate_well_formed` accepted `expected_output=False` or `0` but
+  rejected the same label stored as `metadata["expected"]` (or another
+  expected-behavior key), because the metadata check took only strings.
+  `mutate_cases` runs that gate on each parent case, so every mutant of a
+  case labelled `{"expected": False}` with no `expected_output` was dropped
+  as malformed. A bool, int or finite float in those keys now counts; None,
+  blank text, NaN, inf, lists and dicts still do not. Tests:
+  `tests/test_case_gates_labels.py`.
+
+### Generation summaries say when a run produced a different number of cases than requested
+
+- `GenerationReport.summary_line()`, which the CLI prints after generating,
+  mutating or exporting cases and in the bootstrap seed-case step, and which
+  `discover` writes into its report, now starts with `requested N` when the run
+  generated a different number of cases than it asked for, for example
+  when the judge returned fewer items or a batch failed to parse. Before,
+  asking for 50 and getting 40 printed only `generated 40`.
+- New `GenerationReport.unaccounted`: `generated` minus accepted and every
+  dropped bucket. It is 0 when the documented invariant holds, which every
+  generator in this release keeps. If it is not 0, the summary ends with
+  `; N not accounted for` (cases in no bucket) or
+  `; bucket counts exceed generated by N` (the buckets add up to more than
+  `generated`, for example when a case is counted twice) instead of hiding it.
+  Tests: `tests/test_generation_report_accounting.py`.
+
+### One rule for expected behaviour
+
+- `case_gates.gate_well_formed` accepted `expected_output=NaN` or `inf`,
+  because `str(nan)` is "nan". It no longer does; a NaN or inf
+  `expected_output` with a label in metadata still passes on the metadata.
+- `assess_input`'s `well_formed_rate` kept its own copy of the
+  expected-behaviour check that counted only string labels, so a case with
+  `expected_output=False` or `metadata={"expected": 0}` was well-formed for
+  the gate and malformed for the rate. Both now call
+  `case_gates.has_expected_behavior`, and the rate counts bool, int and
+  finite float labels too. The input checks still differ: the gate wants a
+  non-blank `str` input, `well_formed_rate` stringifies it, so `input=123`
+  is malformed for the gate and well-formed for the rate. Tests:
+  `tests/test_well_formed_rule.py`.
+
+### Below 4 cases, the small-suite warnings print no detectable change
+
+- Correction: with 1 to 3 cases, the power warning printed a minimum
+  detectable change from a normal approximation ("~100pp" at n = 3), and a
+  saturated 3-case suite added "~50pp". Neither figure was meaningful. For
+  two runs of n cases, the most extreme outcome (n/n passing against 0/n)
+  has two-sided Fisher exact p = 2 / C(2n, n): 1.0 at n = 1, 0.33 at n = 2,
+  0.10 at n = 3 and 0.029 at n = 4. Below 4 cases no change of any size is
+  significant at 0.05 by Fisher's exact test. Both lines now say "too few
+  cases for Fisher's exact test to detect any change" or "no regression is
+  detectable by Fisher's exact test" there and quote that p-value. From 4
+  cases up the output is unchanged. `min_detectable_effect`,
+  `min_detectable_regression` and the JSON report are unchanged.
+  Tests: `tests/test_power_tiny_n.py` (reference values from a brute-force
+  Fisher test over every outcome).
+- The threshold treats the two runs as independent, like the figure it
+  replaces. `multivon-eval compare` pairs two runs over the same cases and
+  uses exact McNemar, whose best case is p = 2 / 2^n: it first goes below
+  0.05 at 6 cases, so at 4 and 5 cases `compare` cannot report a
+  significant change even though the power warning prints a figure.
+
+### ToolCallAccuracy says "called out of order" instead of "missing"
+
+- With `require_order=True`, an expected tool that the agent called, but in
+  the wrong order, was listed under `Missing tools`. For calls
+  `[lookup_order, refund_order]` against expected
+  `[refund_order, lookup_order]` the reason said
+  `Missing tools: ['lookup_order']`. It now says
+  `Called out of order: ['lookup_order']`, and `Missing tools` lists only
+  expected tools with no unused call in the trace (repeated tools are counted
+  per occurrence). Scores are unchanged.
+  Tests: `tests/test_tool_call_order_reason.py`.
+
 ## [0.21.0] — 2026-12-27
 
 ### Exact (Clopper-Pearson) interval with one-sided bounds
