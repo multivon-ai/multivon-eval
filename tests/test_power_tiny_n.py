@@ -103,7 +103,7 @@ def test_power_warning_keeps_its_figure_at_four_cases(capsys):
 
 def test_saturation_line_at_three_cases_names_no_figure(capsys):
     out = _printed(_report(3), capsys)
-    assert "Saturated: 3/3 trials passed" in out, out
+    assert "Saturated: 3/3 cases passed" in out, out
     assert "the smallest regression this suite can detect" not in out
     assert (
         "At n=3, no regression is detectable by Fisher's exact test: even 3/3 passing against 0/3 "
